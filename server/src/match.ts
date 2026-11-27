@@ -1,13 +1,33 @@
-// How a typed guess is compared with the secret phrase.
+// How a typed guess is compared with the secret phrase, in any script.
+import { graphemes } from "../../shared/text";
 
-export const norm = (s: string) =>
-  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
-const stripArticle = (s: string) => s.toLowerCase().replace(/^(the|a|an)\s+/, "");
-export const sameAnswer = (guess: string, phrase: string) =>
-  norm(guess) === norm(phrase) || norm(stripArticle(guess)) === norm(stripArticle(phrase));
+/** Per-language extras; each phrase file supplies its own. */
+export interface MatchRules {
+  /** Leading words that may be left out, matched against lowercased text. */
+  articles?: RegExp;
+  /** What "&" is read as. */
+  and?: string;
+}
+export const ENGLISH_RULES: MatchRules = { articles: /^(the|a|an)\s+/u, and: "and" };
 
-const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const graphemes = (s: string) => Array.from(segmenter.segment(s), (x) => x.segment);
+export const norm = (s: string, rules: MatchRules = ENGLISH_RULES) =>
+  s.normalize("NFKC")
+    .toLowerCase()
+    .replace(/&/g, ` ${rules.and ?? ""} `)
+    .normalize("NFD")
+    // Combining marks are dropped only where typing them is optional. Elsewhere they are part of the spelling.
+    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1") // accents: café = cafe
+    .replace(/[\u135D-\u135F]/g, "") // Ethiopic gemination marks
+    .replace(/\p{Variation_Selector}/gu, "")
+    .replace(/[\u02BC\u02B9]/g, "") // apostrophe look-alikes that Unicode counts as letters
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+const stripArticle = (s: string, rules: MatchRules) => {
+  const t = s.normalize("NFKC").toLowerCase().trim();
+  return rules.articles ? t.replace(rules.articles, "") : t;
+};
+export const sameAnswer = (guess: string, phrase: string, rules: MatchRules = ENGLISH_RULES) =>
+  norm(guess, rules) === norm(phrase, rules) || norm(stripArticle(guess, rules), rules) === norm(stripArticle(phrase, rules), rules);
 
 /** Damerau-Levenshtein distance (insert, delete, substitute, swap neighbours) over graphemes. */
 export function distance(a: string[], b: string[]): number {
@@ -37,13 +57,14 @@ export function distance(a: string[], b: string[]): number {
 
 /**
  * Wrong, but nearly right: 1 edit for phrases of 4-7 characters, 2 for 8 or more, never for 3 or fewer.
- * Length is counted after normalisation (no spaces, punctuation or leading article).
+ * Characters are graphemes, counted after normalisation (no spaces, punctuation or leading article).
  */
-export function isClose(guess: string, phrase: string): boolean {
-  if (sameAnswer(guess, phrase)) return false;
-  const length = graphemes(norm(stripArticle(phrase))).length;
+export function isClose(guess: string, phrase: string, rules: MatchRules = ENGLISH_RULES): boolean {
+  if (sameAnswer(guess, phrase, rules)) return false;
+  const letters = (s: string) => graphemes(norm(s, rules));
+  const length = letters(stripArticle(phrase, rules)).length;
   if (length < 4) return false;
   const allowed = length >= 8 ? 2 : 1;
-  const within = (g: string, p: string) => distance(graphemes(norm(g)), graphemes(norm(p))) <= allowed;
-  return within(guess, phrase) || within(stripArticle(guess), stripArticle(phrase));
+  const within = (g: string, p: string) => distance(letters(g), letters(p)) <= allowed;
+  return within(guess, phrase) || within(stripArticle(guess, rules), stripArticle(phrase, rules));
 }

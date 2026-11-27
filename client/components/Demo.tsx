@@ -74,13 +74,13 @@ export function Demo() {
     <>
       {screen === "home" && <Home onCreate={() => setScreen("lobby")} onJoin={() => setScreen("lobby-guest")} />}
       {(screen === "lobby" || screen === "lobby-guest") && (
-        <Lobby code="K7QP" players={players} meId={ME} settings={settings} onSettings={setSettings}
+        <Lobby code="K7QP" players={players} meId={ME} settings={settings} languages={[{ id: "en", label: "English" }]} onSettings={setSettings}
           onStart={() => setScreen("guesser")} onLeave={() => setScreen("home")} />
       )}
       {(inGame || onBreak) && (
         <Game role={guessRole} players={players.map((p) => (screen === "describer" ? { ...p, hasGuessed: p.id === "pixel" || p.id === "luna" } : p))}
           meId={ME} describerId={screen === "describer" ? ME : "mia"} phrase={screen === "describer" ? mockPhrase : undefined}
-          masked={screen === "describer" ? maskPhrase(mockPhrase, [...mockPhrase].map((_, i) => i)) : masked}
+          masked={screen === "describer" ? maskPhrase(mockPhrase, [...mockPhrase].map((_, i) => i)) : masked} lang="en"
           category={mockCategory} secondsLeft={secs} totalSeconds={TOTAL} roundNo={3} totalRounds={12}
           clues={clues} chat={chat} closeIds={new Set<string>()} onGuess={onGuess} onSendClue={onSendClue}
           myPoints={me.find((p) => p.id === ME)?.hasGuessed ? 200 : null} result={onBreak ? mockRound : null}

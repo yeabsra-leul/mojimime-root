@@ -3,10 +3,11 @@ import {
   AVATAR_COLORS, AVATAR_EMOJIS, CATEGORIES, DEFAULT_SETTINGS, MAX_PLAYERS, maskPhrase,
   type Category, type ChatMessage, type Clue, type Phase, type PlayerPublic, type RoundDelta, type RoundResult, type Settings,
 } from "../../shared/types";
+import { graphemes, isHideable } from "../../shared/text";
 import { SESSION_LIMITS, type PhraseChoice, type RoomView } from "../../shared/events";
 import { checkClue } from "../../shared/clue";
 import { isClose, sameAnswer } from "./match";
-import { PHRASES } from "./phrases";
+import { LANGUAGES, LANGUAGE_LIST } from "./languages";
 import { CFG } from "./config";
 import { TokenBucket } from "./limit";
 
@@ -137,8 +138,9 @@ export class Room {
   updateSettings(by: string, s: Settings) {
     if (by !== this.hostId || this.phase !== "lobby") return;
     const cats = [...new Set(s.categories)].filter((c) => CATEGORIES.some((x) => x.id === c));
-    if (![1, 2, 3].includes(s.cycles) || ![45, 60, 90].includes(s.roundSeconds) || cats.length === 0) return;
-    this.settings = { cycles: s.cycles, roundSeconds: s.roundSeconds, categories: cats };
+    const language = s.language ?? this.settings.language; // older clients don't send it
+    if (![1, 2, 3].includes(s.cycles) || ![45, 60, 90].includes(s.roundSeconds) || cats.length === 0 || !LANGUAGES.has(language)) return;
+    this.settings = { cycles: s.cycles, roundSeconds: s.roundSeconds, categories: cats, language };
     this.touch();
   }
 
@@ -169,13 +171,16 @@ export class Room {
     this.clues = []; this.chat = []; this.deltas.clear(); this.deadline = null; this.result = null;
   }
 
+  private get language() { return LANGUAGES.get(this.settings.language)!; }
+
   private pickChoices(): PhraseChoice[] {
+    const { phrases } = this.language;
     const out: PhraseChoice[] = [];
     const cats = this.settings.categories;
     let guard = 0;
     while (out.length < 3 && guard++ < 200) {
       const category = cats[Math.floor(Math.random() * cats.length)];
-      const pool = PHRASES[category];
+      const pool = phrases[category];
       const phrase = pool[Math.floor(Math.random() * pool.length)];
       if (this.usedPhrases.has(phrase) || out.some((o) => o.phrase === phrase)) continue;
       out.push({ phrase, category });
@@ -183,7 +188,7 @@ export class Room {
     // pool exhausted: allow repeats
     while (out.length < 3) {
       const category = cats[Math.floor(Math.random() * cats.length)];
-      const pool = PHRASES[category];
+      const pool = phrases[category];
       const phrase = pool[Math.floor(Math.random() * pool.length)];
       if (!out.some((o) => o.phrase === phrase)) out.push({ phrase, category });
     }
@@ -250,7 +255,7 @@ export class Room {
     const text = raw.trim().slice(0, SESSION_LIMITS.guessMax);
     if (!text) return;
 
-    if (sameAnswer(text, this.secret.phrase)) {
+    if (sameAnswer(text, this.secret.phrase, this.language)) {
       const total = this.settings.roundSeconds * 1000;
       const left = Math.max(0, (this.deadline ?? 0) - Date.now());
       const pts = 100 + Math.round((400 * left) / total); // 100..500, faster = more
@@ -269,7 +274,7 @@ export class Room {
     } else {
       // everyone sees an ordinary message; closeness is never part of the shared state
       const id = this.pushChat({ kind: "guess", playerId: p.id, text });
-      const close = isClose(text, this.secret.phrase);
+      const close = isClose(text, this.secret.phrase, this.language);
       this.touch();
       return close ? id : undefined;
     }
@@ -353,10 +358,10 @@ export class Room {
   }
 
   private revealOne() {
-    const phrase = this.secret!.phrase;
-    const hidden = [...phrase].map((c, i) => ({ c, i })).filter(({ c, i }) => /[\p{L}\p{N}]/u.test(c) && !this.revealed.has(i));
+    const letters = graphemes(this.secret!.phrase).map((c, i) => ({ c, i })).filter(({ c }) => isHideable(c));
+    const hidden = letters.filter(({ i }) => !this.revealed.has(i));
     // keep at least half the letters hidden
-    if (hidden.length <= Math.ceil(phrase.replace(/[^\p{L}\p{N}]/gu, "").length / 2)) return;
+    if (hidden.length <= Math.ceil(letters.length / 2)) return;
     this.revealed.add(hidden[Math.floor(Math.random() * hidden.length)].i);
   }
 
@@ -368,7 +373,7 @@ export class Room {
     return {
       code: this.code, phase: this.phase, meId: playerId,
       players: [...this.players.values()].map(({ token: _t, socketId: _s, ...pub }) => ({ ...pub, isHost: pub.id === this.hostId })),
-      settings: this.settings, roundNo: Math.min(this.roundIdx + 1, this.totalRounds), totalRounds: this.totalRounds,
+      settings: this.settings, languages: LANGUAGE_LIST, roundNo: Math.min(this.roundIdx + 1, this.totalRounds), totalRounds: this.totalRounds,
       describerId: this.describerId,
       category: live ? this.secret!.category : null,
       masked: live

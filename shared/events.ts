@@ -1,4 +1,4 @@
-import type { Category, ChatMessage, Clue, MaskedChar, Phase, PlayerPublic, RoundResult, Settings } from "./types";
+import type { Category, ChatMessage, Clue, LanguageInfo, MaskedChar, Phase, PlayerPublic, RoundResult, Settings } from "./types";
 
 export const SESSION_LIMITS = {
   nameMax: 16,
@@ -19,6 +19,8 @@ export interface RoomView {
   meId: string;
   players: PlayerPublic[];
   settings: Settings;
+  /** Phrase languages this server offers. */
+  languages: LanguageInfo[];
   roundNo: number;
   totalRounds: number;
   describerId: string | null;

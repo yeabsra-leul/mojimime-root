@@ -16,6 +16,9 @@ export interface GameProps {
   /** Only passed to the describer. Guessers never receive this. */
   phrase?: string;
   masked: MaskedChar[][];
+  /** Phrase language, and whether its letters need wider slots. */
+  lang: string;
+  wideGlyphs?: boolean;
   category: { label: string; icon: string };
   secondsLeft: number;
   totalSeconds: number;
@@ -52,7 +55,7 @@ export function Game(p: GameProps) {
         {over && <AdPanel />}
         <ScoreStrip players={p.players} describerId={p.describerId} meId={p.meId} deltas={deltas} />
         <Board clues={p.clues} describing={describing}
-          overlay={over && <RoundBanner result={over} players={p.players} meId={p.meId} nextIn={p.nextIn}
+          overlay={over && <RoundBanner result={over} lang={p.lang} players={p.players} meId={p.meId} nextIn={p.nextIn}
             last={p.roundNo >= p.totalRounds} isHost={p.isHost} onSkip={p.onSkip} />} />
         {describing && !over
           ? <ComposePane chat={p.chat} players={p.players} onSend={p.onSendClue} />
@@ -68,18 +71,23 @@ export function Game(p: GameProps) {
 }
 
 /* ---------- merged header: round + timer + phrase ---------- */
-function Header({ role, phrase, masked, category, players, describerId, roundNo, totalRounds, secondsLeft, totalSeconds, result }: GameProps) {
+function Header({ role, phrase, masked, lang, wideGlyphs, category, players, describerId, roundNo, totalRounds, secondsLeft, totalSeconds, result }: GameProps) {
   const describer = players.find((x) => x.id === describerId);
   const over = !!result;
   const low = !over && secondsLeft <= 15;
   const pct = Math.max(0, Math.min(1, secondsLeft / totalSeconds));
   const mine = role === "describer";
+  // long words get narrower slots so they still fit a phone
+  const dense = Math.max(0, ...masked.map((w) => w.length)) > (wideGlyphs ? 8 : 10);
+  const slot = wideGlyphs
+    ? dense ? "w-[22px] text-[21px] sm:w-9 sm:text-3xl" : "w-[32px] text-[30px] sm:w-11 sm:text-4xl"
+    : dense ? "w-[20px] text-[25px] sm:w-8 sm:text-5xl" : "w-[26px] text-[38px] sm:w-9 sm:text-5xl";
   return (
     <Card className="relative shrink-0 overflow-hidden px-3 pb-4 pt-2.5 text-center" style={mine ? { background: "#FFD23F" } : undefined}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="chip !bg-white text-sm">Round {roundNo}/{totalRounds}</span>
+        <span className="chip whitespace-nowrap !bg-white text-sm">Round {roundNo}/{totalRounds}</span>
         <span className="chip !py-0 text-sm"><span className="emoji">{category.icon}</span>{category.label}</span>
-        {over ? <span className="chip !bg-success text-sm">Round over</span> : <motion.div
+        {over ? <span className="chip whitespace-nowrap !bg-success text-sm">Round over</span> : <motion.div
           animate={low ? { scale: [1, 1.12, 1], rotate: [-2, 2, -2] } : { scale: 1, rotate: 0 }}
           transition={low ? { duration: 0.8, repeat: Infinity } : { duration: 0.2 }}
           className="flex items-center gap-1 rounded-full border-[3px] border-black px-2.5 py-0 font-display text-xl"
@@ -92,13 +100,13 @@ function Header({ role, phrase, masked, category, players, describerId, roundNo,
       <div className={`mb-1 text-xs font-bold sm:text-sm ${over ? "hidden" : mine ? "hidden sm:block" : ""}`}>
         {mine ? "Your phrase — describe it with emojis only!" : <><span className="emoji">✏️</span> {describer?.name} is describing</>}
       </div>
-      <div className={`flex-wrap justify-center gap-x-6 gap-y-2 ${over ? "hidden lg:flex" : "flex"}`} aria-label={over ? result.phrase : mine ? phrase : "Hidden phrase"}>
+      <div lang={lang} className={`flex-wrap justify-center gap-x-6 gap-y-2 ${over ? "hidden lg:flex" : "flex"}`} aria-label={over ? result.phrase : mine ? phrase : "Hidden phrase"}>
         {masked.map((w, wi) => (
-          <div key={wi} className="flex gap-[5px] sm:gap-[7px]">
+          <div key={wi} className={`flex max-w-full ${dense ? "gap-[3px]" : "gap-[5px]"} sm:gap-[7px]`}>
             {w.map((c, ci) => (
               <motion.span
                 key={`${ci}-${c.hidden}`} initial={c.hidden ? false : { y: -16, scale: 1.6 }} animate={{ y: 0, scale: 1 }} transition={spring}
-                className="flex h-11 w-[26px] items-end justify-center border-b-[5px] border-black font-display text-[38px] leading-[1.05] sm:h-14 sm:w-9 sm:text-5xl"
+                className={`flex h-11 min-w-0 items-end justify-center border-b-[5px] border-black font-display leading-[1.05] sm:h-14 ${slot}`}
               >
                 {c.hidden ? "" : c.ch}
               </motion.span>
@@ -265,8 +273,8 @@ function Board({ clues, describing, overlay }: { clues: Clue[]; describing: bool
 }
 
 /* ---------- between rounds ---------- */
-function RoundBanner({ result, players, meId, nextIn, last, isHost, onSkip }: {
-  result: RoundResult; players: PlayerPublic[]; meId: string; nextIn: number; last: boolean; isHost: boolean; onSkip: () => void;
+function RoundBanner({ result, lang, players, meId, nextIn, last, isHost, onSkip }: {
+  result: RoundResult; lang: string; players: PlayerPublic[]; meId: string; nextIn: number; last: boolean; isHost: boolean; onSkip: () => void;
 }) {
   const anyGuessed = result.deltas.some((d) => d.guessed);
   useEffect(() => { if (anyGuessed && !result.skipped) fireConfetti({ x: 0.5, y: 0.35 }); }, [anyGuessed, result.skipped]);
@@ -283,7 +291,7 @@ function RoundBanner({ result, players, meId, nextIn, last, isHost, onSkip }: {
       <div className="scroll-chunky flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto p-2">
         {result.skipped && <div className="rounded-xl border-[3px] border-black bg-danger px-3 py-0.5 text-sm font-bold">The describer left — round skipped</div>}
         <div className="text-xs font-bold uppercase tracking-widest opacity-70">The phrase was</div>
-        <div className="font-display text-3xl leading-tight lg:text-5xl">{result.phrase}</div>
+        <div lang={lang} className="font-display text-3xl leading-tight lg:text-5xl">{result.phrase}</div>
         <div className="font-display text-2xl">
           You got <CountUp to={mine} prefix="+" duration={0.9} />
         </div>

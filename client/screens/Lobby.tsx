@@ -1,14 +1,14 @@
 "use client";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CATEGORIES, MAX_PLAYERS, MIN_PLAYERS, type Category, type PlayerPublic, type Settings } from "@shared/types";
+import { CATEGORIES, MAX_PLAYERS, MIN_PLAYERS, type Category, type LanguageInfo, type PlayerPublic, type Settings } from "@shared/types";
 import { AdSlot, Avatar, Card, Segmented, spring } from "@/components/ui";
 import { Wordmark } from "@/components/Logo";
 
 export function Lobby({
-  code, players, meId, settings, onSettings, onStart, onLeave,
+  code, players, meId, settings, languages, onSettings, onStart, onLeave,
 }: {
-  code: string; players: PlayerPublic[]; meId: string; settings: Settings;
+  code: string; players: PlayerPublic[]; meId: string; settings: Settings; languages: LanguageInfo[];
   onSettings: (s: Settings) => void; onStart: () => void; onLeave: () => void;
 }) {
   const me = players.find((p) => p.id === meId);
@@ -84,6 +84,22 @@ export function Lobby({
             <Segmented label="Round time" disabled={!isHost} value={settings.roundSeconds}
               options={[45, 60, 90].map((n) => ({ value: n, label: `${n}s` }))}
               onChange={(roundSeconds) => onSettings({ ...settings, roundSeconds })} />
+          </div>
+          <div>
+            <div className="mb-1.5 font-bold">Phrase language</div>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Phrase language">
+              {languages.map((l) => {
+                const on = settings.language === l.id;
+                return (
+                  <button key={l.id} type="button" role="radio" lang={l.id} disabled={!isHost} aria-checked={on}
+                    onClick={() => onSettings({ ...settings, language: l.id })}
+                    className="chip text-base transition-transform active:scale-95 disabled:cursor-default"
+                    style={{ background: on ? "#5BE37D" : "#fff", opacity: on ? 1 : 0.6 }}>
+                    {l.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <div>
             <div className="mb-1.5 font-bold">Categories</div>

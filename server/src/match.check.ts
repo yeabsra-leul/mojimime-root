@@ -9,6 +9,7 @@ const cases: [string, string, boolean][] = [
   ["lionking2", "The Lion King", false], ["Anti Hero", "Anti-Hero", true], ["it", "It", true], ["the it", "It", true],
   ["Japan", "Japan", true], ["japon", "Japan", false], ["united states", "United States", true],
   ["an elephant", "Elephant", true], ["elephants", "Elephant", false],
+  ["Ｐｉｚｚａ", "Pizza", true], ["tiger \u2764\uFE0F", "Tiger", true], ["PÉRU", "Peru", true],
 ];
 let bad = 0;
 for (const [g, p, want] of cases) { const got = sameAnswer(g, p); if (got !== want) { bad++; console.log("FAIL", JSON.stringify(g), "vs", p, "->", got, "want", want); } }
