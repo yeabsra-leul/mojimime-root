@@ -12,15 +12,30 @@ const STEPS = [
   { icon: "🏆", title: "60 seconds", text: "Letters get revealed at 30s and 15s. Everybody describes once per cycle." },
 ];
 
-export function Home({ onCreate, onJoin, initialCode = "", busy = false, error = null }: {
+export function Home({ onPlay, onCreate, onJoin, online = null, initialCode = "", busy = false, error = null }: {
+  onPlay: (name: string, avatar: string) => void;
   onCreate: (name: string, avatar: string) => void; onJoin: (code: string, name: string, avatar: string) => void;
-  initialCode?: string; busy?: boolean; error?: string | null;
+  online?: number | null; initialCode?: string; busy?: boolean; error?: string | null;
 }) {
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState(AVATAR_EMOJIS[0]);
   const [code, setCode] = useState(initialCode);
   const okName = name.trim().length > 0 && !busy;
   const okCode = code.length === ROOM_CODE_LENGTH;
+  // arriving from an invite link: joining that room is what they came to do, so it goes first
+  const invited = initialCode.length > 0;
+  const [showCode, setShowCode] = useState(invited);
+
+  const joinRow = (
+    <div className="flex gap-2">
+      <input className="field text-center font-display !text-xl uppercase tracking-[0.3em]" value={code}
+        placeholder="CODE" maxLength={ROOM_CODE_LENGTH} aria-label="Room code" inputMode="text" autoCapitalize="characters"
+        onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
+      <button className="btn btn-accent shrink-0" disabled={!okName || !okCode} onClick={() => onJoin(code, name.trim(), avatar)}>
+        Join room
+      </button>
+    </div>
+  );
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pb-16 pt-8">
@@ -55,22 +70,30 @@ export function Home({ onCreate, onJoin, initialCode = "", busy = false, error =
           </div>
         </fieldset>
 
-        <button className="btn btn-success" disabled={!okName} onClick={() => onCreate(name.trim(), avatar)}>
-          🎉 Create room
-        </button>
+        {invited && joinRow}
 
-        <div className="flex items-center gap-3" aria-hidden>
-          <span className="h-[3px] flex-1 bg-black" /><span className="font-display">or</span><span className="h-[3px] flex-1 bg-black" />
-        </div>
-
-        <div className="flex gap-2">
-          <input className="field text-center font-display !text-xl uppercase tracking-[0.3em]" value={code}
-            placeholder="CODE" maxLength={ROOM_CODE_LENGTH} aria-label="Room code" inputMode="text" autoCapitalize="characters"
-            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
-          <button className="btn btn-accent shrink-0" disabled={!okName || !okCode} onClick={() => onJoin(code, name.trim(), avatar)}>
-            Join room
+        <div className="flex flex-col gap-3">
+          <button className="btn btn-success !text-2xl" disabled={!okName} onClick={() => onPlay(name.trim(), avatar)}>
+            ▶ Play
+          </button>
+          <button className="btn btn-paper" disabled={!okName} onClick={() => onCreate(name.trim(), avatar)}>
+            🔒 Create private room
           </button>
         </div>
+        {online !== null && (
+          <p className="-mt-1 text-center text-sm font-bold" role="status">
+            🟢 {online} {online === 1 ? "player" : "players"} online
+          </p>
+        )}
+
+        {!invited && (
+          <>
+            <button type="button" className="self-center text-sm font-bold underline" aria-expanded={showCode} onClick={() => setShowCode(!showCode)}>
+              Join with code
+            </button>
+            {showCode && joinRow}
+          </>
+        )}
         {error && <p role="alert" className="rounded-xl border-[3px] border-black bg-danger px-3 py-1.5 text-center font-bold">{error}</p>}
         {!okName && !busy && <p className="-mt-2 text-center text-sm font-semibold opacity-60">Enter a name to get started</p>}
       </Card>

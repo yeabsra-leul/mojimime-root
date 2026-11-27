@@ -21,6 +21,10 @@ export interface RoomView {
   settings: Settings;
   /** Phrase languages enabled on this server. The selector is only worth showing for more than one. */
   languages: LanguageInfo[];
+  /** Matchmade room: no host, fixed settings, starts by itself. */
+  isPublic: boolean;
+  /** Connected players needed to start. */
+  minPlayers: number;
   roundNo: number;
   totalRounds: number;
   describerId: string | null;
@@ -36,7 +40,7 @@ export interface RoomView {
   /** Points the recipient earned by guessing this round; null until they guess (and outside live rounds). */
   myPoints: number | null;
   totalSeconds: number;
-  /** Epoch ms deadline for the current phase (choosing / round / roundEnd). */
+  /** Epoch ms deadline for the current phase (choosing / round / roundEnd; public rooms also lobby countdown / final). */
   deadline: number | null;
   /** Server clock at send time, so clients can correct for skew. */
   serverNow: number;
@@ -48,6 +52,8 @@ export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 export interface ClientToServerEvents {
   "room:create": (p: { name: string; avatar: string }, cb: (r: Ack<{ token: string; code: string }>) => void) => void;
   "room:join": (p: { code: string; name: string; avatar: string; token?: string }, cb: (r: Ack<{ token: string; code: string }>) => void) => void;
+  /** Matchmaking: the server chooses (or opens) a public room. */
+  "room:play": (p: { name: string; avatar: string }, cb: (r: Ack<{ token: string; code: string }>) => void) => void;
   "room:leave": () => void;
   "room:settings": (s: Settings) => void;
   "game:start": () => void;
@@ -60,6 +66,8 @@ export interface ClientToServerEvents {
 
 export interface ServerToClientEvents {
   "room:state": (v: RoomView) => void;
+  /** Connected players in public rooms only. Sent to sockets that aren't in a room. */
+  "public:online": (count: number) => void;
   "room:closed": (reason: string) => void;
   /** Sent only to the player whose guess (that chat message) was close. Carries nothing about how close. */
   "guess:close": (p: { messageId: string }) => void;

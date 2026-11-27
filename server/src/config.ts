@@ -8,12 +8,16 @@ export const CFG = {
   lobbyGraceMs: n("LOBBY_GRACE_MS", 3 * 60_000), // in the lobby (host may background the tab to share the link)
   emptyRoomMs: n("EMPTY_ROOM_MS", 10 * 60_000), // no connected players
   idleRoomMs: n("IDLE_ROOM_MS", 30 * 60_000), // no player actions
+  minPublicPlayers: n("MIN_PUBLIC_PLAYERS", 3), // connected players needed to auto-start a public game
+  publicCountdownMs: n("PUBLIC_COUNTDOWN_MS", 20_000),
+  publicPodiumMs: n("PUBLIC_PODIUM_MS", 10_000), // then back to the waiting lobby
 };
 
 // Per-IP abuse limits on room creation / joining.
 export const LIMITS = {
   createsPerMin: n("CREATES_PER_MIN", 5),
   joinsPerMin: n("JOINS_PER_MIN", 20),
+  matchesPerMin: n("MATCHES_PER_MIN", 10), // "Play" presses; separate from code joins
   failedJoinsMax: n("FAILED_JOINS_MAX", 10), // wrong code / room full / in progress ...
   failedJoinsWindowMs: n("FAILED_JOINS_WINDOW_MS", 10 * 60_000),
   trustProxyHops: n("TRUST_PROXY_HOPS", 0), // 0 = use socket address; 1 = behind one reverse proxy (reads X-Forwarded-For)

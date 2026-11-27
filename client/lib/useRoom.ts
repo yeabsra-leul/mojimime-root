@@ -26,6 +26,7 @@ export function useRoom() {
   const [view, setView] = useState<RoomView | null>(null);
   const [closeIds, setCloseIds] = useState<ReadonlySet<string>>(new Set()); // my guesses the server called close
   const [connected, setConnected] = useState(false);
+  const [online, setOnline] = useState<number | null>(null); // players in public games
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [skew, setSkew] = useState(0); // serverNow - clientNow
@@ -64,6 +65,7 @@ export function useRoom() {
       setSkew(v.serverNow - Date.now());
       setView(v);
     });
+    s.on("public:online", setOnline);
     s.on("guess:close", ({ messageId }) => setCloseIds((ids) => new Set(ids).add(messageId)));
     s.on("server:restarting", (m) => showToast(m, 8000));
     s.on("room:closed", (reason) => { save(null); setView(null); setError(reason); });
@@ -98,6 +100,10 @@ export function useRoom() {
     setBusy(true); setError(null);
     sock.current?.emit("room:create", { name, avatar }, (r) => enter(r));
   };
+  const play = (name: string, avatar: string) => {
+    setBusy(true); setError(null);
+    sock.current?.emit("room:play", { name, avatar }, (r) => enter(r));
+  };
   const join = (code: string, name: string, avatar: string) => {
     setBusy(true); setError(null);
     sock.current?.emit("room:join", { code, name, avatar }, (r) => enter(r));
@@ -105,7 +111,7 @@ export function useRoom() {
   const leave = () => { sock.current?.emit("room:leave"); save(null); setView(null); };
 
   return {
-    view, closeIds, connected, busy, error, skew, toast, create, join, leave,
+    view, closeIds, connected, online, busy, error, skew, toast, play, create, join, leave,
     settings: (s: Settings) => sock.current?.emit("room:settings", s),
     start: () => sock.current?.emit("game:start"),
     again: () => sock.current?.emit("game:again"),

@@ -11,8 +11,11 @@ const ORDER = [1, 0, 2];
 const HEIGHT = [150, 110, 80];
 const BG = ["#FFD23F", "#E6E6E6", "#FF9F43"];
 
-export function Final({ players, meId, isHost, onAgain, onLeave }: {
-  players: PlayerPublic[]; meId: string; isHost: boolean; onAgain: () => void; onLeave: () => void;
+export function Final({ players, meId, isHost, nextGameIn, onAgain, onLeave }: {
+  players: PlayerPublic[]; meId: string; isHost: boolean;
+  /** Public games restart by themselves: seconds until the waiting lobby. */
+  nextGameIn: number | null;
+  onAgain: () => void; onLeave: () => void;
 }) {
   const ranked = [...players].sort((a, b) => b.score - a.score);
   const top = ranked.slice(0, 3);
@@ -67,7 +70,9 @@ export function Final({ players, meId, isHost, onAgain, onLeave }: {
       </Card>
 
       <div className="flex flex-col gap-2">
-        {isHost
+        {nextGameIn !== null
+          ? <div className="card p-3 text-center font-bold">🔁 Next game lobby in <span className="font-display text-xl tabular-nums">{nextGameIn}</span></div>
+          : isHost
           ? <button className="btn btn-success !text-2xl" onClick={onAgain}>🔁 Play again</button>
           : <div className="card p-3 text-center font-bold">⏳ Waiting for the host to start another game…</div>}
         <button className="btn btn-paper" onClick={onLeave}>Leave room</button>

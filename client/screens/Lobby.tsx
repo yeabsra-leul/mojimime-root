@@ -1,14 +1,16 @@
 "use client";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CATEGORIES, MAX_PLAYERS, MIN_PLAYERS, type Category, type LanguageInfo, type PlayerPublic, type Settings } from "@shared/types";
+import { CATEGORIES, MAX_PLAYERS, type Category, type LanguageInfo, type PlayerPublic, type Settings } from "@shared/types";
 import { AdSlot, Avatar, Card, Segmented, spring } from "@/components/ui";
 import { Wordmark } from "@/components/Logo";
 
 export function Lobby({
-  code, players, meId, settings, languages, onSettings, onStart, onLeave,
+  code, players, meId, settings, languages, isPublic, minPlayers, startsIn, onSettings, onStart, onLeave,
 }: {
   code: string; players: PlayerPublic[]; meId: string; settings: Settings; languages: LanguageInfo[];
+  /** Public lobby: no host or settings; it starts by itself, `startsIn` seconds from now once counting. */
+  isPublic: boolean; minPlayers: number; startsIn: number | null;
   onSettings: (s: Settings) => void; onStart: () => void; onLeave: () => void;
 }) {
   const me = players.find((p) => p.id === meId);
@@ -26,7 +28,7 @@ export function Lobby({
     onSettings({ ...settings, categories: has ? settings.categories.filter((x) => x !== c) : [...settings.categories, c] });
   };
   const online = players.filter((p) => p.connected).length;
-  const enough = online >= MIN_PLAYERS;
+  const enough = online >= minPlayers;
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 pb-16 pt-5">
@@ -37,7 +39,7 @@ export function Lobby({
 
       <Card tilt={-0.8} className="flex flex-col items-center gap-3 p-4 sm:flex-row sm:justify-between">
         <div className="text-center sm:text-left">
-          <div className="text-sm font-bold uppercase tracking-widest opacity-60">Room code</div>
+          <div className="text-sm font-bold uppercase tracking-widest opacity-60">{isPublic ? "Public game" : "Room code"}</div>
           <div className="font-display text-5xl tracking-[0.25em] sm:text-6xl">{code}</div>
         </div>
         <div className="flex w-full flex-col gap-2 sm:max-w-sm">
@@ -48,7 +50,7 @@ export function Lobby({
         </div>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className={`grid gap-4 ${isPublic ? "" : "md:grid-cols-2"}`}>
         <Card tilt={0.7} delay={0.08} className="p-4">
           <h2 className="mb-3 flex items-baseline justify-between text-2xl">
             Players <span className="chip text-base">{players.length}/{MAX_PLAYERS}</span>
@@ -71,7 +73,7 @@ export function Lobby({
           </ul>
         </Card>
 
-        <Card tilt={-0.6} delay={0.16} className="flex flex-col gap-4 p-4">
+        {!isPublic && <Card tilt={-0.6} delay={0.16} className="flex flex-col gap-4 p-4">
           <h2 className="text-2xl">Settings {!isHost && <span className="text-base opacity-60">(host only)</span>}</h2>
           <div>
             <div className="mb-1.5 font-bold">Cycles <span className="font-medium opacity-60">· everyone describes once per cycle</span></div>
@@ -116,15 +118,27 @@ export function Lobby({
               })}
             </div>
           </div>
-        </Card>
+        </Card>}
       </div>
+
+      {isPublic && (
+        <p className="text-center font-bold text-white [text-shadow:2px_2px_0_#000]">
+          {settings.cycles} cycles · {settings.roundSeconds}s rounds · all categories · be kind, you&apos;re playing with strangers
+        </p>
+      )}
 
       <AdSlot size="728×90 / 300×250 — lobby" />
 
       <div className="sticky bottom-3 z-10">
-        {isHost ? (
+        {isPublic ? (
+          <div className="card p-3 text-center text-lg font-bold" role="status">
+            {startsIn !== null
+              ? <>🚀 Starting in <span className="font-display text-2xl tabular-nums">{startsIn}</span></>
+              : <>⏳ Waiting for players ({online}/{minPlayers})</>}
+          </div>
+        ) : isHost ? (
           <button className="btn btn-success w-full !text-2xl" disabled={!enough} onClick={onStart}>
-            {enough ? "🚀 Start game" : `Need ${MIN_PLAYERS - online} more player…`}
+            {enough ? "🚀 Start game" : `Need ${minPlayers - online} more player…`}
           </button>
         ) : (
           <div className="card p-3 text-center text-lg font-bold">

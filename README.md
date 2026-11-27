@@ -14,6 +14,19 @@ normalisation. `npm run test:lang` plays an Amharic round and an English one.
 `npm run test:clue` covers the clue validator (`shared/clue.ts`), `npm run test:rounds` the round / break views and `npm run test:close` close-guess detection
 (it starts its own server on port 4020); the others need no server.
 
+## Public games ("Play") and private rooms
+- **Create private room**: a host, settings and a 4-letter code, as before. Never matched into.
+- **Play**: the server picks the public room with the most connected players that has a free seat (10 max), or
+  opens one. No host; 2 cycles of 60s rounds, all categories, English. The game starts 20s after
+  `MIN_PUBLIC_PLAYERS` (default 3) are connected. People can join mid-game: they guess at once and describe from
+  the next cycle. The podium shows for 10s, then the room waits for the next game.
+- The home screen's "players online" counts public games only.
+- Public names have links and control characters removed, and names and chat go through a **basic English word
+  filter** (`server/src/blocklist.ts`). It is easy to get around and is not a substitute for reporting, blocking or
+  human moderation, none of which exist yet.
+
+`npm run test:public` (ports 4050 and 4051) and `npm run test:names` cover this.
+
 ## Phrase languages
 
 > **Before launch: the non-English phrase lists need review by a native speaker.**
