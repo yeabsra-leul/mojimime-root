@@ -85,7 +85,7 @@ export function Lobby({
               options={[45, 60, 90].map((n) => ({ value: n, label: `${n}s` }))}
               onChange={(roundSeconds) => onSettings({ ...settings, roundSeconds })} />
           </div>
-          <div>
+          {languages.length > 1 && <div>
             <div className="mb-1.5 font-bold">Phrase language</div>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Phrase language">
               {languages.map((l) => {
@@ -100,7 +100,7 @@ export function Lobby({
                 );
               })}
             </div>
-          </div>
+          </div>}
           <div>
             <div className="mb-1.5 font-bold">Categories</div>
             <div className="flex flex-wrap gap-2">

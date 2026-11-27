@@ -20,6 +20,7 @@ Two pieces, deployed separately:
 | `CLIENT_ORIGIN` | **yes** (server refuses to start in production without it) | Exact browser origin of the client, no trailing slash, e.g. `https://mojimime.vercel.app`. Comma-separate several. Used for CORS **and** to reject websocket connections from other origins. |
 | `TRUST_PROXY_HOPS` | yes behind a proxy | `1` on Render/Fly (one reverse proxy). Makes per-IP rate limits use the real client IP. Verify it, see below. |
 | `PORT` | no | Injected by the platform (Render: `10000`). Default `4000`. |
+| `ENABLED_LANGUAGES` | no | Phrase languages hosts may pick. Default `en` (no selector). See README before adding others. |
 | `LOG_LEVEL` | no | `info` (default) or `debug` (logs each connection's detected IP). |
 | `NODE_ENV` | set by the Dockerfile | `production` |
 

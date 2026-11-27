@@ -7,7 +7,7 @@ import { graphemes, isHideable } from "../../shared/text";
 import { SESSION_LIMITS, type PhraseChoice, type RoomView } from "../../shared/events";
 import { checkClue } from "../../shared/clue";
 import { isClose, sameAnswer } from "./match";
-import { LANGUAGES, LANGUAGE_LIST } from "./languages";
+import { ENABLED, LANGUAGES, LANGUAGE_LIST } from "./languages";
 import { CFG } from "./config";
 import { TokenBucket } from "./limit";
 
@@ -138,8 +138,9 @@ export class Room {
   updateSettings(by: string, s: Settings) {
     if (by !== this.hostId || this.phase !== "lobby") return;
     const cats = [...new Set(s.categories)].filter((c) => CATEGORIES.some((x) => x.id === c));
-    const language = s.language ?? this.settings.language; // older clients don't send it
-    if (![1, 2, 3].includes(s.cycles) || ![45, 60, 90].includes(s.roundSeconds) || cats.length === 0 || !LANGUAGES.has(language)) return;
+    const wanted = s.language ?? this.settings.language; // older clients don't send it
+    const language = ENABLED.includes(wanted) ? wanted : "en"; // never trust the client's choice
+    if (![1, 2, 3].includes(s.cycles) || ![45, 60, 90].includes(s.roundSeconds) || cats.length === 0) return;
     this.settings = { cycles: s.cycles, roundSeconds: s.roundSeconds, categories: cats, language };
     this.touch();
   }

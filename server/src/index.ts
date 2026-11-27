@@ -3,12 +3,19 @@ import { Server } from "socket.io";
 import type { ClientToServerEvents, ServerToClientEvents } from "../../shared/events";
 import { SESSION_LIMITS } from "../../shared/events";
 import { Room, makeCode } from "./room";
+import { ENABLED, LANGUAGES, languageProblems } from "./languages";
 import { CFG, DEPLOY, LIMITS } from "./config";
 import { log } from "./log";
 import { TOO_MANY, allowCreate, allowJoin, clientIp, recordFailedJoin } from "./ipLimit";
 
 if (DEPLOY.isProd && DEPLOY.clientOrigins.length === 0) {
   console.error("CLIENT_ORIGIN is required in production (e.g. https://your-app.vercel.app). Refusing to start with open CORS.");
+  process.exit(1);
+}
+
+const problems = languageProblems(ENABLED, LANGUAGES);
+if (problems.length) {
+  console.error(`Refusing to start, ENABLED_LANGUAGES can't be served:\n  - ${problems.join("\n  - ")}`);
   process.exit(1);
 }
 
@@ -172,5 +179,5 @@ process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
 http.listen(DEPLOY.port, () => {
-  log.info(`Mojimime server on :${DEPLOY.port} (${DEPLOY.isProd ? "production" : "development"}), CORS origins: ${DEPLOY.clientOrigins.join(", ") || "(none)"}, trustProxyHops=${LIMITS.trustProxyHops}, logLevel=${DEPLOY.logLevel}`);
+  log.info(`Mojimime server on :${DEPLOY.port} (${DEPLOY.isProd ? "production" : "development"}), CORS origins: ${DEPLOY.clientOrigins.join(", ") || "(none)"}, trustProxyHops=${LIMITS.trustProxyHops}, logLevel=${DEPLOY.logLevel}, languages=${ENABLED.join(",")}`);
 });

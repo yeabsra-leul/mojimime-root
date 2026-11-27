@@ -19,7 +19,7 @@ export interface RoomView {
   meId: string;
   players: PlayerPublic[];
   settings: Settings;
-  /** Phrase languages this server offers. */
+  /** Phrase languages enabled on this server. The selector is only worth showing for more than one. */
   languages: LanguageInfo[];
   roundNo: number;
   totalRounds: number;

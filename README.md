@@ -25,8 +25,20 @@ normalisation. `npm run test:lang` plays an Amharic round and an English one.
 > - Amharic letters that sound the same (ሀ/ሐ/ኀ, ሰ/ሠ, አ/ዐ, ጸ/ፀ) are **not** treated as equal, so a guess spelled
 >   with the other letter counts as wrong (possibly "close"). A native speaker should decide whether to merge them.
 
+### Enabling a language
+Only English is offered by default, and the lobby shows no language selector. To offer more:
+
+1. Have a native speaker review the language's file in `server/src/phrases/`.
+2. Set the server's `ENABLED_LANGUAGES` to a comma list of file names, e.g. `ENABLED_LANGUAGES=en,am`
+   (English is always included, as it is the fallback).
+3. Restart the server. The client needs no rebuild: the selector appears once more than one language is enabled.
+
+The server refuses to start if a listed language has no phrase file or fewer than 100 distinct phrases in any
+category. A room asking for a language that isn't enabled gets English. `npm run test:gating` covers this
+(it starts servers on ports 4040 and 4041).
+
 Each language is one file in `server/src/phrases/` (the file name is its id; see `server/src/language-pack.ts`).
-Adding a file is enough: the server loads it at startup and the lobby lists it. A script the current fonts don't
+Adding a file is enough: the server loads it at startup, and enabling it makes the lobby list it. A script the current fonts don't
 cover also needs a fallback font in `client/app/layout.tsx`. UI text stays English.
 
 ## Emoji data
