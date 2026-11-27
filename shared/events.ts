@@ -56,7 +56,8 @@ export interface ClientToServerEvents {
   "room:join": (p: { code: string; name: string; avatar: string; token?: string }, cb: (r: Ack<{ token: string; code: string }>) => void) => void;
   /** Matchmaking: the server chooses (or opens) a public room. */
   "room:play": (p: { name: string; avatar: string }, cb: (r: Ack<{ token: string; code: string }>) => void) => void;
-  "room:leave": () => void;
+  /** Give up a seat for good. Naming it lets a message queued while offline still apply after reconnecting. */
+  "room:leave": (seat?: { code: string; token: string }) => void;
   "room:settings": (s: Settings) => void;
   "game:start": () => void;
   "game:again": () => void;

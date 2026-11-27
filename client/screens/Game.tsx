@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { ChatMessage, Clue, MaskedChar, PlayerPublic, RoundResult } from "@shared/types";
-import { AdSlot, Avatar, Card, CountUp, RoundChip, fireConfetti, spring, useVisualViewportHeight } from "@/components/ui";
+import { AdSlot, Avatar, Card, CountUp, LeaveButton, RoundChip, fireConfetti, spring, useVisualViewportHeight } from "@/components/ui";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { splitEmojis } from "@/lib/emoji-utils";
 
@@ -38,6 +38,7 @@ export interface GameProps {
   nextIn: number;
   isHost: boolean;
   onSkip: () => void;
+  onLeave: () => void;
   onGuess: (text: string) => void;
   onSendClue: (emojis: string) => void;
 }
@@ -53,9 +54,9 @@ export function Game(p: GameProps) {
     <div className="mx-auto flex h-[var(--app-h)] w-full max-w-6xl flex-col gap-2 overflow-hidden p-2 lg:flex-row lg:gap-4 lg:p-4">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 lg:gap-3">
         <Header {...p} />
-        {/* Ads only in the break. Header above and a button-free score row (or the board's text) below keep it clear of taps. */}
-        {over && <AdPanel />}
         <ScoreStrip players={p.players} describerId={p.describerId} meId={p.meId} deltas={deltas} />
+        {/* Ads only in the break. A button-free score row above and the banner's text below keep it clear of taps. */}
+        {over && <AdPanel />}
         <Board clues={p.clues} describing={describing}
           overlay={over && <RoundBanner result={over} lang={p.lang} players={p.players} meId={p.meId} nextIn={p.nextIn}
             last={p.roundNo >= p.totalRounds} isHost={p.isHost} onSkip={p.onSkip} />} />
@@ -73,7 +74,7 @@ export function Game(p: GameProps) {
 }
 
 /* ---------- merged header: round + timer + phrase ---------- */
-function Header({ role, phrase, masked, lang, wideGlyphs, category, players, describerId, roundNo, totalRounds, cycleNo, cycles, secondsLeft, totalSeconds, result }: GameProps) {
+function Header({ role, phrase, masked, lang, wideGlyphs, category, players, describerId, roundNo, totalRounds, cycleNo, cycles, secondsLeft, totalSeconds, result, onLeave }: GameProps) {
   const describer = players.find((x) => x.id === describerId);
   const over = !!result;
   const low = !over && secondsLeft <= 15;
@@ -85,10 +86,10 @@ function Header({ role, phrase, masked, lang, wideGlyphs, category, players, des
     ? dense ? "w-[22px] text-[21px] sm:w-9 sm:text-3xl" : "w-[32px] text-[30px] sm:w-11 sm:text-4xl"
     : dense ? "w-[20px] text-[25px] sm:w-8 sm:text-5xl" : "w-[26px] text-[38px] sm:w-9 sm:text-5xl";
   return (
-    <Card className="relative shrink-0 overflow-hidden px-3 pb-4 pt-2.5 text-center" style={mine ? { background: "#FFD23F" } : undefined}>
-      <div className="mb-2 flex items-center justify-between gap-2">
+    <Card className={`relative shrink-0 overflow-hidden px-3 pt-2.5 text-center ${over ? "pb-2" : "pb-4"}`} style={mine ? { background: "#FFD23F" } : undefined}>
+      <div className={`flex items-center justify-between gap-2 ${over ? "lg:mb-2" : "mb-2"}`}>
+        <LeaveButton onClick={onLeave} />
         <RoundChip roundNo={roundNo} totalRounds={totalRounds} cycleNo={cycleNo} cycles={cycles} />
-        <span className="chip !py-0 text-sm"><span className="emoji">{category.icon}</span>{category.label}</span>
         {over ? <span className="chip whitespace-nowrap !bg-success text-sm">Round over</span> : <motion.div
           animate={low ? { scale: [1, 1.12, 1], rotate: [-2, 2, -2] } : { scale: 1, rotate: 0 }}
           transition={low ? { duration: 0.8, repeat: Infinity } : { duration: 0.2 }}
@@ -99,8 +100,13 @@ function Header({ role, phrase, masked, lang, wideGlyphs, category, players, des
           <span className="emoji text-base">⏱️</span><span className="tabular-nums">{secondsLeft}</span>
         </motion.div>}
       </div>
-      <div className={`mb-1 text-xs font-bold sm:text-sm ${over ? "hidden" : mine ? "hidden sm:block" : ""}`}>
-        {mine ? "Your phrase — describe it with emojis only!" : <><span className="emoji">✏️</span> {describer?.name} is describing</>}
+      <div className={`mb-1 flex-wrap items-center justify-center gap-x-2 text-xs font-bold sm:text-sm ${over ? "hidden lg:flex" : "flex"}`}>
+        <span className="chip !py-0 text-sm"><span className="emoji">{category.icon}</span>{category.label}</span>
+        {!over && (
+          <span className={mine ? "hidden sm:inline" : ""}>
+            {mine ? "Your phrase — describe it with emojis only!" : <><span className="emoji">✏️</span> {describer?.name} is describing</>}
+          </span>
+        )}
       </div>
       <div lang={lang} className={`flex-wrap justify-center gap-x-6 gap-y-2 ${over ? "hidden lg:flex" : "flex"}`} aria-label={over ? result.phrase : mine ? phrase : "Hidden phrase"}>
         {masked.map((w, wi) => (

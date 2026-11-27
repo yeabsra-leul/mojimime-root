@@ -2,14 +2,16 @@
 import { motion } from "framer-motion";
 import { CATEGORIES, type PlayerPublic } from "@shared/types";
 import type { PhraseChoice } from "@shared/events";
-import { Avatar, Card, spring } from "@/components/ui";
+import { Avatar, Card, LeaveButton, spring } from "@/components/ui";
 
-export function Choosing({ choices, lang, describer, secondsLeft, roundNo, totalRounds, cycleNo, cycles, onChoose }: {
+export function Choosing({ choices, lang, describer, secondsLeft, roundNo, totalRounds, cycleNo, cycles, onChoose, onLeave }: {
   choices: PhraseChoice[] | null; lang: string; describer?: PlayerPublic; secondsLeft: number; roundNo: number; totalRounds: number; cycleNo: number; cycles: number;
-  onChoose: (i: number) => void;
+  onChoose: (i: number) => void; onLeave: () => void;
 }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-4 px-4 py-8">
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 pb-8 pt-3">
+      <header className="flex"><LeaveButton onClick={onLeave} /></header>
+      <div className="flex flex-1 flex-col justify-center gap-4 py-4">
       <p className="text-center font-display text-xl text-white [text-shadow:2px_2px_0_#000]">Round {roundNo}/{totalRounds} · Cycle {cycleNo}/{cycles}</p>
       {choices ? (
         <>
@@ -40,6 +42,7 @@ export function Choosing({ choices, lang, describer, secondsLeft, roundNo, total
           <p className="font-bold opacity-70">Get ready to guess! {secondsLeft}s</p>
         </Card>
       )}
+      </div>
     </main>
   );
 }

@@ -16,6 +16,7 @@
     "test:gating": "tsx --test test/gating.test.ts",
     "test:names": "tsx --test test/names.test.ts",
     "test:public": "tsx --test test/public.test.ts",
+    "test:leave": "tsx --test test/leave.test.ts",
     "test:full": "node test/full.mjs   # needs server on :4000, ~75s real timers",
     "test:disconnect": "node test/disc.mjs   # server on :4001 with GRACE_MS=1500 LOBBY_GRACE_MS=1500 EMPTY_ROOM_MS=3000 (+ high create/join limits)",
     "test:idle": "node test/idle.mjs   # needs server on :4002 with GRACE_MS=1500 IDLE_ROOM_MS=3000",

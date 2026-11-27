@@ -84,7 +84,7 @@ export function Demo() {
           category={mockCategory} secondsLeft={secs} totalSeconds={TOTAL} roundNo={3} totalRounds={12} cycleNo={1} cycles={3}
           clues={clues} chat={chat} closeIds={new Set<string>()} onGuess={onGuess} onSendClue={onSendClue}
           myPoints={me.find((p) => p.id === ME)?.hasGuessed ? 200 : null} result={onBreak ? mockRound : null}
-          nextIn={roundEndIn} isHost onSkip={() => setScreen("guesser")} />
+          nextIn={roundEndIn} isHost onSkip={() => setScreen("guesser")} onLeave={() => setScreen("home")} />
       )}
       {screen === "final" && <Final players={players} meId={ME} isHost nextGameIn={null} onAgain={() => setScreen("lobby")} onLeave={() => setScreen("home")} />}
 

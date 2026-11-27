@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { motion } from "framer-motion";
 import type { PlayerPublic } from "@shared/types";
-import { Avatar, Card, CountUp, fireConfetti, spring } from "@/components/ui";
+import { Avatar, Card, CountUp, LeaveButton, fireConfetti, spring } from "@/components/ui";
 import { Wordmark } from "@/components/Logo";
 
 const MEDAL = ["🥇", "🥈", "🥉"];
@@ -26,7 +26,8 @@ export function Final({ players, meId, isHost, nextGameIn, onAgain, onLeave }: {
   }, []);
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pb-12 pt-6">
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pb-12 pt-3">
+      <header className="flex"><LeaveButton onClick={onLeave} /></header>
       <div className="flex flex-col items-center gap-1">
         <Wordmark size={32} />
         <h2 className="text-4xl text-white [text-shadow:3px_3px_0_#000]">Game over!</h2>
@@ -75,7 +76,6 @@ export function Final({ players, meId, isHost, nextGameIn, onAgain, onLeave }: {
           : isHost
           ? <button className="btn btn-success !text-2xl" onClick={onAgain}>🔁 Play again</button>
           : <div className="card p-3 text-center font-bold">⏳ Waiting for the host to start another game…</div>}
-        <button className="btn btn-paper" onClick={onLeave}>Leave room</button>
       </div>
     </main>
   );

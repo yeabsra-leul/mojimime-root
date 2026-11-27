@@ -187,10 +187,18 @@ io.on("connection", (socket) => {
     room.touch();
   });
 
-  socket.on("room:leave", () => {
-    if (!current) return;
-    leaveRoom();
-    goHome();
+  socket.on("room:leave", (seat) => {
+    const room = seat ? rooms.get(clean(seat.code, 4).toUpperCase()) : undefined;
+    const player = room?.byToken(typeof seat?.token === "string" ? seat.token : undefined);
+    if (current && (!seat || (current.room === room && current.playerId === player?.id))) {
+      leaveRoom();
+      return goHome();
+    }
+    // Not this connection's seat: sent while offline and delivered after reconnecting. The token proves ownership.
+    if (!room || !player) return;
+    if (player.socketId) io.to(player.socketId).emit("room:closed", "You left the game");
+    room.removePlayer(player.id);
+    if (room.players.size === 0) rooms.delete(room.code);
   });
 
   socket.on("room:settings", (s) => { const c = ctx(); if (c && s) { c.room.activity(); c.room.updateSettings(c.playerId, s); } });

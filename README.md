@@ -30,6 +30,9 @@ private room's host can pick 1-3), and the game header shows both, e.g. "Round 2
 
 `npm run test:public` (ports 4050 and 4051) and `npm run test:names` cover this.
 
+Every in-room screen has a **Leave** button (top left). During a game it asks first, because the score is lost.
+Leaving removes the player at once and forgets the saved rejoin token (`npm run test:leave`, port 4060).
+
 ## Phrase languages
 
 > **Before launch: the non-English phrase lists need review by a native speaker.**
