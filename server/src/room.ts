@@ -1,9 +1,10 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import {
-  AVATAR_COLORS, AVATAR_EMOJIS, CATEGORIES, DEFAULT_SETTINGS, MAX_PLAYERS, isEmojiOnly, maskPhrase,
+  AVATAR_COLORS, AVATAR_EMOJIS, CATEGORIES, DEFAULT_SETTINGS, MAX_PLAYERS, maskPhrase,
   type Category, type ChatMessage, type Clue, type Phase, type PlayerPublic, type RoundDelta, type RoundResult, type Settings,
 } from "../../shared/types";
 import { SESSION_LIMITS, type PhraseChoice, type RoomView } from "../../shared/events";
+import { checkClue } from "../../shared/clue";
 import { PHRASES } from "./phrases";
 import { CFG } from "./config";
 import { TokenBucket } from "./limit";
@@ -238,12 +239,10 @@ export class Room {
   sendClue(by: string, emojis: string): string | null {
     if (this.phase !== "round" || by !== this.describerId) return "Not your turn";
     if (!this.players.get(by)?.clueLimit.take()) return "Slow down!";
-    const s = emojis.trim();
-    if (!isEmojiOnly(s)) return "Emojis only!";
-    const count = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)].length;
-    if (count > SESSION_LIMITS.clueEmojisMax) return `Max ${SESSION_LIMITS.clueEmojisMax} emojis per clue`;
+    const check = checkClue(emojis);
+    if (!check.ok) return check.error;
     if (this.clues.length >= SESSION_LIMITS.cluesPerRound) return "Too many clues";
-    this.clues.push({ id: randomUUID().slice(0, 8), emojis: s });
+    this.clues.push({ id: randomUUID().slice(0, 8), emojis: check.clue });
     this.touch();
     return null;
   }

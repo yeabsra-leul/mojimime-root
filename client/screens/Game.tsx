@@ -283,7 +283,7 @@ function ComposePane({ chat, players, onSend }: { chat: ChatMessage[]; players: 
   const send = () => { if (!draft.length) return; onSend(draft.join("")); setDraft([]); };
 
   return (
-    <div className="card flex h-[min(40%,330px)] shrink-0 flex-col gap-2 p-2 lg:h-[340px]">
+    <div className="card flex h-[min(40%,330px)] shrink-0 max-lg:[@media(min-height:720px)]:h-[min(46%,370px)] flex-col gap-2 p-2 lg:h-[340px]">
       <div className="flex gap-2 lg:hidden" role="tablist">
         {(["emoji", "chat"] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => switchTab(t)}

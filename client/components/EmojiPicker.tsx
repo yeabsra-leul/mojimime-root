@@ -1,37 +1,117 @@
 "use client";
-import { useMemo, useState } from "react";
-import { EMOJI_GROUPS } from "@/lib/emojis";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { EMOJI_TABS, addRecent, loadEmojiData, readRecent, searchEmojis, type EmojiData, type EmojiEntry, type EmojiTabId } from "@/lib/emoji-data";
+
+type Tab = "recent" | EmojiTabId;
+const TABS = [{ id: "recent", icon: "🕘", label: "Recent" }, ...EMOJI_TABS] as const;
+/** Buttons added per step, so even the biggest tab never renders all at once. */
+const CHUNK = 96;
 
 export function EmojiPicker({ onPick }: { onPick: (e: string) => void }) {
+  const [data, setData] = useState<EmojiData | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [q, setQ] = useState("");
-  const groups = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    if (!s) return EMOJI_GROUPS;
-    const items = EMOJI_GROUPS.flatMap((g) => g.items).filter((i) => i.k.toLowerCase().includes(s));
-    return items.length ? [{ name: `Results for “${q.trim()}”`, items }] : [];
-  }, [q]);
+  const [tab, setTab] = useState<Tab>("smileys");
+  // Snapshot taken when the Recent tab opens, so buttons don't move under your finger while picking.
+  const [recent, setRecent] = useState<string[]>([]);
+
+  useEffect(() => {
+    let live = true;
+    loadEmojiData().then(
+      (d) => {
+        if (!live) return;
+        const r = readRecent();
+        setRecent(r);
+        if (r.length) setTab("recent");
+        setData(d);
+      },
+      () => { if (live) setFailed(true); },
+    );
+    return () => { live = false; };
+  }, [attempt]);
+
+  const byEmoji = useMemo(() => new Map(data ? Object.values(data).flat().map((x) => [x[0], x]) : []), [data]);
+  const query = q.trim();
+  const items = useMemo<EmojiEntry[]>(() => {
+    if (!data) return [];
+    if (query) return searchEmojis(data, query);
+    if (tab === "recent") return recent.map((e) => byEmoji.get(e)).filter((x) => x !== undefined);
+    return data[tab];
+  }, [data, query, tab, recent, byEmoji]);
+
+  const openTab = (t: Tab) => {
+    if (t === "recent") setRecent(readRecent());
+    setTab(t);
+    setQ("");
+  };
+  const pick = (e: string) => { addRecent(e); onPick(e); };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <input type="search" className="field !min-h-[44px]" placeholder="🔍 Search emojis (lion, pizza, japan…)"
+      <input type="search" className="field !min-h-[40px] shrink-0 !py-1" placeholder="🔍 Search emojis (lion, pizza, japan…)"
         value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search emojis" enterKeyHint="search" />
-      <div className="scroll-chunky min-h-0 flex-1 overflow-y-auto rounded-2xl border-[3px] border-black bg-white p-2">
-        {groups.length === 0 && <p className="p-4 text-center font-bold opacity-60">No emoji found 🫥</p>}
-        {groups.map((g) => (
-          <section key={g.name} className="mb-2">
-            <h3 className="sticky top-0 z-[1] -mx-2 mb-1 border-b-[3px] border-black bg-accent px-3 py-0.5 text-sm uppercase tracking-wide">{g.name}</h3>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-1">
-              {g.items.map((i) => (
-                <button key={g.name + i.e + i.k} type="button" title={i.k.split(" ")[0]} aria-label={i.k}
-                  onClick={() => onPick(i.e)}
-                  className="emoji aspect-square rounded-xl text-[26px] transition-transform hover:bg-primary/40 active:scale-75 active:bg-primary">
-                  {i.e}
-                </button>
-              ))}
-            </div>
-          </section>
+      <div className="scroll-none flex shrink-0 gap-1 overflow-x-auto" role="tablist" aria-label="Emoji categories">
+        {TABS.map((t) => {
+          const on = !query && tab === t.id;
+          return (
+            <button key={t.id} type="button" role="tab" aria-selected={on} aria-label={t.label} title={t.label}
+              onClick={() => openTab(t.id)}
+              className={`emoji h-9 min-w-9 flex-1 rounded-xl border-[3px] border-black text-lg ${on ? "bg-primary" : "bg-white"}`}>
+              {t.icon}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex min-h-[52px] flex-1 flex-col overflow-hidden rounded-2xl border-[3px] border-black bg-white">
+        {!data ? (
+          failed ? (
+            <button type="button" className="m-auto p-2 font-bold underline" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>
+              Couldn’t load emojis. Tap to retry
+            </button>
+          ) : <p className="m-auto p-2 font-bold opacity-60" role="status">Loading emojis… ⏳</p>
+        ) : items.length === 0 ? (
+          <p className="m-auto p-2 text-center font-bold opacity-60">
+            {query ? "No emoji found 🫥" : "Emojis you pick show up here ✨"}
+          </p>
+        ) : (
+          // the key resets scroll position and chunk count when the list changes
+          <Grid key={query ? `q:${query}` : tab} items={items} onPick={pick} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Grid({ items, onPick }: { items: EmojiEntry[]; onPick: (e: string) => void }) {
+  const [count, setCount] = useState(CHUNK);
+  const scroller = useRef<HTMLDivElement>(null);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const more = count < items.length;
+
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    // re-created after each chunk, so it fires again if the end is still in range
+    const io = new IntersectionObserver(
+      ([entry]) => { if (entry.isIntersecting) setCount((c) => c + CHUNK); },
+      { root: scroller.current, rootMargin: "200px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [count, more]);
+
+  return (
+    <div ref={scroller} className="scroll-chunky min-h-0 flex-1 overflow-y-auto p-1">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-1">
+        {items.slice(0, count).map(([e, name]) => (
+          <button key={e} type="button" title={name} aria-label={name} onClick={() => onPick(e)}
+            className="emoji aspect-square rounded-xl text-[26px] transition-transform hover:bg-primary/40 active:scale-75 active:bg-primary">
+            {e}
+          </button>
         ))}
       </div>
+      {more && <div ref={sentinel} className="h-px" />}
     </div>
   );
 }

@@ -117,6 +117,10 @@ h1, h2, h3, .font-display {
 .scroll-chunky::-webkit-scrollbar { width: 10px; height: 10px; }
 .scroll-chunky::-webkit-scrollbar-thumb { background: #000; border-radius: 10px; border: 2px solid var(--paper); }
 
+/* swipeable rows without a scrollbar */
+.scroll-none { scrollbar-width: none; }
+.scroll-none::-webkit-scrollbar { display: none; }
+
 .emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; line-height: 1; }
 
 .logo-letter {

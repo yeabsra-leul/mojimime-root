@@ -102,9 +102,3 @@ export function maskPhrase(phrase: string, revealed: ReadonlySet<number> | numbe
   if (cur.length) words.push(cur);
   return words;
 }
-
-/** Clues must be emoji only. */
-export function isEmojiOnly(s: string): boolean {
-  const t = s.replace(/[\s‍️⃣]/g, "");
-  return t.length > 0 && /\p{Extended_Pictographic}/u.test(t) && !/[\p{L}\p{N}]/u.test(t.replace(/\p{Extended_Pictographic}/gu, ""));
-}
