@@ -4,8 +4,8 @@ import { CATEGORIES, type PlayerPublic } from "@shared/types";
 import type { PhraseChoice } from "@shared/events";
 import { Avatar, Card, spring } from "@/components/ui";
 
-export function Choosing({ choices, describer, secondsLeft, roundNo, totalRounds, onChoose }: {
-  choices: PhraseChoice[] | null; describer?: PlayerPublic; secondsLeft: number; roundNo: number; totalRounds: number;
+export function Choosing({ choices, lang, describer, secondsLeft, roundNo, totalRounds, onChoose }: {
+  choices: PhraseChoice[] | null; lang: string; describer?: PlayerPublic; secondsLeft: number; roundNo: number; totalRounds: number;
   onChoose: (i: number) => void;
 }) {
   return (
@@ -24,7 +24,7 @@ export function Choosing({ choices, describer, secondsLeft, roundNo, totalRounds
                   className="card flex items-center gap-3 p-4 text-left transition-[transform,box-shadow] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#000]"
                   style={{ background: ["#FFD23F", "#FF8FD8", "#5BE37D"][i] }}>
                   <span className="emoji text-4xl">{cat.icon}</span>
-                  <span><span className="block font-display text-3xl leading-tight">{c.phrase}</span>
+                  <span><span lang={lang} className="block font-display text-3xl leading-tight">{c.phrase}</span>
                     <span className="text-sm font-bold opacity-70">{cat.label}</span></span>
                 </motion.button>
               );

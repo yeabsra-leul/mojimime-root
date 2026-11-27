@@ -137,7 +137,13 @@ io.on("connection", (socket) => {
   socket.on("game:again", () => { const c = ctx(); if (c) { c.room.activity(); c.room.playAgain(c.playerId); } });
   socket.on("phrase:choose", (i) => { const c = ctx(); if (c && Number.isInteger(i)) { c.room.activity(); c.room.choose(c.playerId, i); } });
   socket.on("round:next", () => { const c = ctx(); if (c) { c.room.activity(); c.room.skipWait(c.playerId); } });
-  socket.on("guess:send", (t) => { const c = ctx(); if (c && typeof t === "string") { c.room.activity(); c.room.guess(c.playerId, t); } });
+  socket.on("guess:send", (t) => {
+    const c = ctx();
+    if (!c || typeof t !== "string") return;
+    c.room.activity();
+    const messageId = c.room.guess(c.playerId, t);
+    if (messageId) socket.emit("guess:close", { messageId }); // this socket only, never the room
+  });
   socket.on("clue:send", (e, cb) => {
     const c = ctx();
     if (!c || typeof e !== "string") return cb?.({ ok: false, error: "Bad request" });

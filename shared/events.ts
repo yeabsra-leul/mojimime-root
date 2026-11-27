@@ -1,4 +1,4 @@
-import type { Category, ChatMessage, Clue, MaskedChar, Phase, PlayerPublic, RoundResult, Settings } from "./types";
+import type { Category, ChatMessage, Clue, LanguageInfo, MaskedChar, Phase, PlayerPublic, RoundResult, Settings } from "./types";
 
 export const SESSION_LIMITS = {
   nameMax: 16,
@@ -19,6 +19,8 @@ export interface RoomView {
   meId: string;
   players: PlayerPublic[];
   settings: Settings;
+  /** Phrase languages this server offers. */
+  languages: LanguageInfo[];
   roundNo: number;
   totalRounds: number;
   describerId: string | null;
@@ -31,6 +33,8 @@ export interface RoomView {
   choices: PhraseChoice[] | null;
   clues: Clue[];
   chat: ChatMessage[];
+  /** Points the recipient earned by guessing this round; null until they guess (and outside live rounds). */
+  myPoints: number | null;
   totalSeconds: number;
   /** Epoch ms deadline for the current phase (choosing / round / roundEnd). */
   deadline: number | null;
@@ -57,6 +61,8 @@ export interface ClientToServerEvents {
 export interface ServerToClientEvents {
   "room:state": (v: RoomView) => void;
   "room:closed": (reason: string) => void;
+  /** Sent only to the player whose guess (that chat message) was close. Carries nothing about how close. */
+  "guess:close": (p: { messageId: string }) => void;
   /** Server received SIGTERM and will exit in about a second. In-memory rooms will be lost. */
   "server:restarting": (message: string) => void;
 }

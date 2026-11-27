@@ -1,4 +1,5 @@
 // Shared between /client and /server. Types + tiny pure helpers only.
+import { graphemes, isHideable } from "./text";
 
 export type Category = "movies" | "songs" | "countries" | "food" | "animals";
 
@@ -28,12 +29,21 @@ export interface Settings {
   cycles: 1 | 2 | 3;
   roundSeconds: number; // 45 | 60 | 90
   categories: Category[];
+  /** Phrase language id (a file name in server/src/phrases). UI text stays English. */
+  language: string;
+}
+
+export interface LanguageInfo {
+  id: string;
+  label: string;
+  wideGlyphs?: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   cycles: 1,
   roundSeconds: 60,
   categories: ["movies", "songs", "countries", "food", "animals"],
+  language: "en",
 };
 
 export interface PlayerPublic {
@@ -78,22 +88,22 @@ export interface RoundResult {
   skipped?: boolean;
 }
 
-/** Per-letter state of the masked phrase. Never contains hidden letters. */
+/** Per-letter (grapheme) state of the masked phrase. Never contains hidden letters. */
 export interface MaskedChar {
   ch: string; // "_" for hidden letters
   hidden: boolean;
 }
 
-/** Build the blanked phrase as words -> chars. `revealed` = char indexes of the phrase. */
+/** Build the blanked phrase as words -> letters. `revealed` = grapheme indexes of the phrase. */
 export function maskPhrase(phrase: string, revealed: ReadonlySet<number> | number[]): MaskedChar[][] {
   const rev = revealed instanceof Set ? revealed : new Set(revealed);
   const words: MaskedChar[][] = [];
   let cur: MaskedChar[] = [];
-  [...phrase].forEach((c, i) => {
+  graphemes(phrase).forEach((c, i) => {
     if (c === " ") {
       if (cur.length) words.push(cur);
       cur = [];
-    } else if (/[\p{L}\p{N}]/u.test(c) && !rev.has(i)) {
+    } else if (isHideable(c) && !rev.has(i)) {
       cur.push({ ch: "_", hidden: true });
     } else {
       cur.push({ ch: c, hidden: false });

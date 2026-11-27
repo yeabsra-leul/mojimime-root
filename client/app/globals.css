@@ -18,8 +18,8 @@
   --color-success: var(--success);
   --color-danger: var(--danger);
   --color-accent: var(--accent);
-  --font-display: var(--font-lilita), "Lilita One", system-ui, sans-serif;
-  --font-body: var(--font-fredoka), "Fredoka", system-ui, sans-serif;
+  --font-display: var(--font-lilita), var(--font-ethiopic), "Lilita One", system-ui, sans-serif;
+  --font-body: var(--font-fredoka), var(--font-ethiopic), "Fredoka", system-ui, sans-serif;
   --shadow-hard: 4px 4px 0 #000;
   --shadow-hard-sm: 2px 2px 0 #000;
   --radius-card: 16px;
@@ -111,6 +111,9 @@ h1, h2, h3, .font-display {
     box-shadow: 2px 2px 0 #000;
   }
 }
+
+/* Lilita One is a heavy face with a single weight; thicken Ethiopic headings to match it. */
+.font-display:lang(am) { font-weight: 800; }
 
 /* custom scrollbars: chunky */
 .scroll-chunky { scrollbar-width: thin; scrollbar-color: #000 transparent; }
