@@ -72,9 +72,9 @@ export function Demo() {
 
   return (
     <>
-      {screen === "home" && <Home onCreate={() => setScreen("lobby")} onJoin={() => setScreen("lobby-guest")} />}
+      {screen === "home" && <Home online={12} onPlay={() => setScreen("lobby")} onCreate={() => setScreen("lobby")} onJoin={() => setScreen("lobby-guest")} />}
       {(screen === "lobby" || screen === "lobby-guest") && (
-        <Lobby code="K7QP" players={players} meId={ME} settings={settings} languages={[{ id: "en", label: "English" }]} onSettings={setSettings}
+        <Lobby code="K7QP" players={players} meId={ME} settings={settings} languages={[{ id: "en", label: "English" }]} isPublic={false} minPlayers={2} startsIn={null} onSettings={setSettings}
           onStart={() => setScreen("guesser")} onLeave={() => setScreen("home")} />
       )}
       {(inGame || onBreak) && (
@@ -86,7 +86,7 @@ export function Demo() {
           myPoints={me.find((p) => p.id === ME)?.hasGuessed ? 200 : null} result={onBreak ? mockRound : null}
           nextIn={roundEndIn} isHost onSkip={() => setScreen("guesser")} />
       )}
-      {screen === "final" && <Final players={players} meId={ME} isHost onAgain={() => setScreen("lobby")} onLeave={() => setScreen("home")} />}
+      {screen === "final" && <Final players={players} meId={ME} isHost nextGameIn={null} onAgain={() => setScreen("lobby")} onLeave={() => setScreen("home")} />}
 
       <DevBar screen={screen} setScreen={setScreen} />
     </>

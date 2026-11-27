@@ -2,7 +2,7 @@ import type { Socket } from "socket.io";
 import { LIMITS } from "./config";
 import { TokenBucket } from "./limit";
 
-interface IpState { creates: TokenBucket; joins: TokenBucket; fails: number; failsResetAt: number; seen: number }
+interface IpState { creates: TokenBucket; joins: TokenBucket; matches: TokenBucket; fails: number; failsResetAt: number; seen: number }
 const byIp = new Map<string, IpState>();
 
 /** Client IP. Behind a reverse proxy set TRUST_PROXY_HOPS=1 so we read the address the proxy appended. */
@@ -21,6 +21,7 @@ function state(ip: string): IpState {
     s = {
       creates: new TokenBucket(LIMITS.createsPerMin, LIMITS.createsPerMin / 60),
       joins: new TokenBucket(LIMITS.joinsPerMin, LIMITS.joinsPerMin / 60),
+      matches: new TokenBucket(LIMITS.matchesPerMin, LIMITS.matchesPerMin / 60),
       fails: 0, failsResetAt: Date.now() + LIMITS.failedJoinsWindowMs, seen: Date.now(),
     };
     byIp.set(ip, s);
@@ -33,6 +34,9 @@ function state(ip: string): IpState {
 export const TOO_MANY = "Too many attempts. Please wait a bit and try again.";
 
 export const allowCreate = (ip: string) => state(ip).creates.take();
+
+/** Matchmaking ("Play"). The server picks the room, so it never touches the code-guess lockout. */
+export const allowMatch = (ip: string) => state(ip).matches.take();
 
 /** Gate for any join attempt. Locked out once the IP has too many failed joins in the window. */
 export function allowJoin(ip: string): boolean {

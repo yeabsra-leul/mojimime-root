@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { graphemes, isHideable } from "../../shared/text";
 import { DEFAULT_SETTINGS, maskPhrase, type Category } from "../../shared/types";
-import { LANGUAGES, LANGUAGE_LIST } from "../src/languages";
 import { isClose, norm, sameAnswer } from "../src/match";
-import { Room } from "../src/room";
+
+// only English is on by default; this file exercises all three (set before the server modules load)
+process.env.ENABLED_LANGUAGES = "en,am,om";
+const { LANGUAGES, LANGUAGE_LIST } = await import("../src/languages");
+const { Room } = await import("../src/room");
 
 function game(language: string, phrase: string, category: Category) {
   const room = new Room("TEST", () => {});
@@ -25,7 +28,7 @@ function game(language: string, phrase: string, category: Category) {
   return { room, host, bob, cy, hidden };
 }
 
-test("the three languages are offered, English first", () => {
+test("all three languages are offered when enabled, English first", () => {
   assert.deepEqual(LANGUAGE_LIST.map((l) => l.id), ["en", "am", "om"]);
 });
 

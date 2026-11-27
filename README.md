@@ -14,6 +14,19 @@ normalisation. `npm run test:lang` plays an Amharic round and an English one.
 `npm run test:clue` covers the clue validator (`shared/clue.ts`), `npm run test:rounds` the round / break views and `npm run test:close` close-guess detection
 (it starts its own server on port 4020); the others need no server.
 
+## Public games ("Play") and private rooms
+- **Create private room**: a host, settings and a 4-letter code, as before. Never matched into.
+- **Play**: the server picks the public room with the most connected players that has a free seat (10 max), or
+  opens one. No host; 2 cycles of 60s rounds, all categories, English. The game starts 20s after
+  `MIN_PUBLIC_PLAYERS` (default 3) are connected. People can join mid-game: they guess at once and describe from
+  the next cycle. The podium shows for 10s, then the room waits for the next game.
+- The home screen's "players online" counts public games only.
+- Public names have links and control characters removed, and names and chat go through a **basic English word
+  filter** (`server/src/blocklist.ts`). It is easy to get around and is not a substitute for reporting, blocking or
+  human moderation, none of which exist yet.
+
+`npm run test:public` (ports 4050 and 4051) and `npm run test:names` cover this.
+
 ## Phrase languages
 
 > **Before launch: the non-English phrase lists need review by a native speaker.**
@@ -25,8 +38,20 @@ normalisation. `npm run test:lang` plays an Amharic round and an English one.
 > - Amharic letters that sound the same (ሀ/ሐ/ኀ, ሰ/ሠ, አ/ዐ, ጸ/ፀ) are **not** treated as equal, so a guess spelled
 >   with the other letter counts as wrong (possibly "close"). A native speaker should decide whether to merge them.
 
+### Enabling a language
+Only English is offered by default, and the lobby shows no language selector. To offer more:
+
+1. Have a native speaker review the language's file in `server/src/phrases/`.
+2. Set the server's `ENABLED_LANGUAGES` to a comma list of file names, e.g. `ENABLED_LANGUAGES=en,am`
+   (English is always included, as it is the fallback).
+3. Restart the server. The client needs no rebuild: the selector appears once more than one language is enabled.
+
+The server refuses to start if a listed language has no phrase file or fewer than 100 distinct phrases in any
+category. A room asking for a language that isn't enabled gets English. `npm run test:gating` covers this
+(it starts servers on ports 4040 and 4041).
+
 Each language is one file in `server/src/phrases/` (the file name is its id; see `server/src/language-pack.ts`).
-Adding a file is enough: the server loads it at startup and the lobby lists it. A script the current fonts don't
+Adding a file is enough: the server loads it at startup, and enabling it makes the lobby list it. A script the current fonts don't
 cover also needs a fallback font in `client/app/layout.tsx`. UI text stays English.
 
 ## Emoji data

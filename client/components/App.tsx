@@ -28,7 +28,7 @@ export function App() {
     return (
       <>
         <Home key={invite} initialCode={invite} busy={r.busy || !r.connected} error={r.error ?? (r.connected ? null : "Connecting to server…")}
-          onCreate={r.create} onJoin={r.join} />
+          online={r.connected ? r.online : null} onPlay={r.play} onCreate={r.create} onJoin={r.join} />
       </>
     );
   }
@@ -40,6 +40,7 @@ export function App() {
   switch (view.phase) {
     case "lobby":
       return <Lobby code={view.code} players={view.players} meId={view.meId} settings={view.settings} languages={view.languages}
+        isPublic={view.isPublic} minPlayers={view.minPlayers} startsIn={view.deadline ? secs : null}
         onSettings={r.settings} onStart={r.start} onLeave={r.leave} />;
     case "choosing":
       return <Choosing choices={view.choices} lang={view.settings.language} describer={describer} secondsLeft={secs} roundNo={view.roundNo}
@@ -59,7 +60,8 @@ export function App() {
         onGuess={r.guess} onSendClue={r.clue} />;
     }
     case "final":
-      return <Final players={view.players} meId={view.meId} isHost={isHost} onAgain={r.again} onLeave={r.leave} />;
+      return <Final players={view.players} meId={view.meId} isHost={isHost} nextGameIn={view.isPublic ? secs : null}
+        onAgain={r.again} onLeave={r.leave} />;
   }
   })();
 

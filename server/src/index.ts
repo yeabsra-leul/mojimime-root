@@ -2,13 +2,27 @@ import { createServer } from "node:http";
 import { Server } from "socket.io";
 import type { ClientToServerEvents, ServerToClientEvents } from "../../shared/events";
 import { SESSION_LIMITS } from "../../shared/events";
+import { MAX_PLAYERS } from "../../shared/types";
 import { Room, makeCode } from "./room";
+import { ENABLED, LANGUAGES, languageProblems } from "./languages";
 import { CFG, DEPLOY, LIMITS } from "./config";
 import { log } from "./log";
-import { TOO_MANY, allowCreate, allowJoin, clientIp, recordFailedJoin } from "./ipLimit";
+import { TOO_MANY, allowCreate, allowJoin, allowMatch, clientIp, recordFailedJoin } from "./ipLimit";
 
 if (DEPLOY.isProd && DEPLOY.clientOrigins.length === 0) {
   console.error("CLIENT_ORIGIN is required in production (e.g. https://your-app.vercel.app). Refusing to start with open CORS.");
+  process.exit(1);
+}
+
+const problems = languageProblems(ENABLED, LANGUAGES);
+if (problems.length) {
+  console.error(`Refusing to start, ENABLED_LANGUAGES can't be served:\n  - ${problems.join("\n  - ")}`);
+  process.exit(1);
+}
+
+const { minPublicPlayers } = CFG;
+if (!Number.isInteger(minPublicPlayers) || minPublicPlayers < 2 || minPublicPlayers > MAX_PLAYERS) {
+  console.error(`Refusing to start: MIN_PUBLIC_PLAYERS must be a whole number from 2 to ${MAX_PLAYERS}.`);
   process.exit(1);
 }
 
@@ -46,23 +60,39 @@ function broadcast(room: Room) {
     if (p.socketId) io.to(p.socketId).emit("room:state", room.viewFor(p.id));
   }
 }
-const newRoom = () => {
+const newRoom = (isPublic = false) => {
   const code = makeCode((c) => rooms.has(c));
-  const room = new Room(code, broadcast);
+  const room = new Room(code, broadcast, isPublic);
   rooms.set(code, room);
   return room;
 };
 
+/** The fullest public room that still has a seat and someone in it. Private rooms are never considered. */
+const findPublicRoom = () =>
+  [...rooms.values()]
+    .filter((r) => r.isPublic && r.players.size < MAX_PLAYERS && r.connectedCount > 0)
+    .sort((a, b) => b.connectedCount - a.connectedCount)[0];
+
+const publicOnline = () => [...rooms.values()].reduce((n, r) => n + (r.isPublic ? r.connectedCount : 0), 0);
+const HOME = "home"; // sockets not in a game; room codes are uppercase, so this can't collide
+let lastOnline = 0;
+
 function closeRoom(code: string, reason: string) {
   const room = rooms.get(code);
   if (!room) return;
-  for (const p of room.players.values()) if (p.socketId) io.to(p.socketId).emit("room:closed", reason);
+  for (const p of room.players.values()) {
+    if (!p.socketId) continue;
+    io.to(p.socketId).emit("room:closed", reason);
+    io.in(p.socketId).socketsJoin(HOME);
+  }
   rooms.delete(code);
 }
 
 // one loop drives every room's timers and garbage-collects dead rooms
 setInterval(() => {
   const now = Date.now();
+  const online = publicOnline();
+  if (online !== lastOnline) io.to(HOME).emit("public:online", (lastOnline = online));
   for (const [code, room] of [...rooms]) {
     room.tick(now);
     if (room.players.size === 0) rooms.delete(code);
@@ -76,8 +106,24 @@ io.on("connection", (socket) => {
   const ip = clientIp(socket);
   // Verify TRUST_PROXY_HOPS on the real host: "ip" must be the real client address, not the proxy's.
   log.debug(`connect id=${socket.id} ip=${ip} socketAddress=${socket.handshake.address} x-forwarded-for=${JSON.stringify(socket.handshake.headers["x-forwarded-for"] ?? null)} trustProxyHops=${LIMITS.trustProxyHops}`);
+  const goHome = () => { socket.join(HOME); socket.emit("public:online", publicOnline()); };
+  goHome();
+  // false once the room was closed or the seat removed, even though `current` still points at it
+  const seated = () => !!current && rooms.get(current.room.code) === current.room && current.room.players.has(current.playerId);
+  const leaveRoom = () => {
+    if (!current) return;
+    const { room, playerId } = current;
+    socket.leave(room.code);
+    current = null;
+    room.removePlayer(playerId);
+    // the code may have been reused if this room is already gone
+    if (room.players.size === 0 && rooms.get(room.code) === room) rooms.delete(room.code);
+  };
   const bind = (room: Room, playerId: string) => {
+    // one seat per socket: never leave a "connected" ghost behind in another room
+    if (current && (current.room !== room || current.playerId !== playerId)) leaveRoom();
     current = { room, playerId };
+    socket.leave(HOME);
     room.activity(); // only successful joins/rejoins count as activity
     socket.join(room.code);
   };
@@ -91,6 +137,23 @@ io.on("connection", (socket) => {
     if (shuttingDown) return cb({ ok: false, error: "Server is restarting. Try again in a moment." });
     if (!allowCreate(ip)) return cb({ ok: false, error: TOO_MANY });
     const room = newRoom();
+    room.activity();
+    const player = room.addPlayer(name, clean(p.avatar, 8), socket.id);
+    if (typeof player === "string") return cb({ ok: false, error: player });
+    bind(room, player.id);
+    cb({ ok: true, token: player.token, code: room.code });
+    room.touch();
+  });
+
+  socket.on("room:play", (p, cb) => {
+    if (typeof cb !== "function") return;
+    // names are sanitised by the room, which needs to see more than the final 16 characters
+    const name = clean(p?.name, 200);
+    if (!name) return cb({ ok: false, error: "Enter a name" });
+    if (shuttingDown) return cb({ ok: false, error: "Server is restarting. Try again in a moment." });
+    if (seated() && current!.room.isPublic) return cb({ ok: false, error: "You're already in a game" });
+    if (!allowMatch(ip)) return cb({ ok: false, error: TOO_MANY });
+    const room = findPublicRoom() ?? newRoom(true);
     room.activity();
     const player = room.addPlayer(name, clean(p.avatar, 8), socket.id);
     if (typeof player === "string") return cb({ ok: false, error: player });
@@ -116,7 +179,8 @@ io.on("connection", (socket) => {
     }
     const name = clean(p?.name, SESSION_LIMITS.nameMax);
     if (!name) return cb?.({ ok: false, error: "Enter a name" });
-    const player = room.addPlayer(name, clean(p.avatar, 8), socket.id);
+    // public rooms sanitise the name themselves, from the untruncated text
+    const player = room.addPlayer(room.isPublic ? clean(p.name, 200) : name, clean(p.avatar, 8), socket.id);
     if (typeof player === "string") return fail(player);
     bind(room, player.id);
     cb({ ok: true, token: player.token, code: room.code });
@@ -124,12 +188,9 @@ io.on("connection", (socket) => {
   });
 
   socket.on("room:leave", () => {
-    const c = ctx(); if (!c) return;
-    const { room, playerId } = c;
-    socket.leave(room.code);
-    current = null;
-    room.removePlayer(playerId);
-    if (room.players.size === 0) rooms.delete(room.code);
+    if (!current) return;
+    leaveRoom();
+    goHome();
   });
 
   socket.on("room:settings", (s) => { const c = ctx(); if (c && s) { c.room.activity(); c.room.updateSettings(c.playerId, s); } });
@@ -172,5 +233,5 @@ process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
 http.listen(DEPLOY.port, () => {
-  log.info(`Mojimime server on :${DEPLOY.port} (${DEPLOY.isProd ? "production" : "development"}), CORS origins: ${DEPLOY.clientOrigins.join(", ") || "(none)"}, trustProxyHops=${LIMITS.trustProxyHops}, logLevel=${DEPLOY.logLevel}`);
+  log.info(`Mojimime server on :${DEPLOY.port} (${DEPLOY.isProd ? "production" : "development"}), CORS origins: ${DEPLOY.clientOrigins.join(", ") || "(none)"}, trustProxyHops=${LIMITS.trustProxyHops}, logLevel=${DEPLOY.logLevel}, languages=${ENABLED.join(",")}`);
 });
