@@ -82,7 +82,7 @@ export function Demo() {
           meId={ME} describerId={screen === "describer" ? ME : "mia"} phrase={screen === "describer" ? mockPhrase : undefined}
           masked={screen === "describer" ? maskPhrase(mockPhrase, [...mockPhrase].map((_, i) => i)) : masked}
           category={mockCategory} secondsLeft={secs} totalSeconds={TOTAL} roundNo={3} totalRounds={12}
-          clues={clues} chat={chat} onGuess={onGuess} onSendClue={onSendClue}
+          clues={clues} chat={chat} closeIds={new Set<string>()} onGuess={onGuess} onSendClue={onSendClue}
           myPoints={me.find((p) => p.id === ME)?.hasGuessed ? 200 : null} result={onBreak ? mockRound : null}
           nextIn={roundEndIn} isHost onSkip={() => setScreen("guesser")} />
       )}

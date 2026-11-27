@@ -24,6 +24,7 @@ export function serverUrl(): string | null {
 export function useRoom() {
   const sock = useRef<S | null>(null);
   const [view, setView] = useState<RoomView | null>(null);
+  const [closeIds, setCloseIds] = useState<ReadonlySet<string>>(new Set()); // my guesses the server called close
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +64,7 @@ export function useRoom() {
       setSkew(v.serverNow - Date.now());
       setView(v);
     });
+    s.on("guess:close", ({ messageId }) => setCloseIds((ids) => new Set(ids).add(messageId)));
     s.on("server:restarting", (m) => showToast(m, 8000));
     s.on("room:closed", (reason) => { save(null); setView(null); setError(reason); });
 
@@ -103,7 +105,7 @@ export function useRoom() {
   const leave = () => { sock.current?.emit("room:leave"); save(null); setView(null); };
 
   return {
-    view, connected, busy, error, skew, toast, create, join, leave,
+    view, closeIds, connected, busy, error, skew, toast, create, join, leave,
     settings: (s: Settings) => sock.current?.emit("room:settings", s),
     start: () => sock.current?.emit("game:start"),
     again: () => sock.current?.emit("game:again"),

@@ -23,6 +23,8 @@ export interface GameProps {
   totalRounds: number;
   clues: Clue[];
   chat: ChatMessage[];
+  /** Ids of this player's own guesses that were close. */
+  closeIds: ReadonlySet<string>;
   /** Points this player earned by guessing, once they have. */
   myPoints: number | null;
   /** Set during the break between rounds; null while the round is live. */
@@ -317,7 +319,7 @@ function AdPanel() {
 }
 
 /* ---------- chat ---------- */
-function ChatPanel({ chat, players, canGuess, onGuess, role, result, myPoints, compact, className = "" }:
+function ChatPanel({ chat, players, meId, closeIds, canGuess, onGuess, role, result, myPoints, compact, className = "" }:
   GameProps & { canGuess: boolean; compact?: boolean; className?: string }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -337,10 +339,13 @@ function ChatPanel({ chat, players, canGuess, onGuess, role, result, myPoints, c
             return <div key={m.id} className="self-center rounded-full border-[3px] border-black bg-success px-3 py-0.5 text-sm font-bold">{m.text}</div>;
           }
           const a = byId(m.playerId);
+          const close = m.playerId === meId && closeIds.has(m.id);
           return (
-            <motion.div key={m.id} initial={{ x: -16, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={spring} className="flex items-start gap-1.5 text-[15px] leading-snug">
+            <motion.div key={m.id} initial={{ x: -16, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={spring}
+              className={`flex items-start gap-1.5 text-[15px] leading-snug ${close ? "rounded-xl border-[3px] border-black bg-primary px-1.5 py-0.5" : ""}`}>
               {a && <Avatar emoji={a.avatar} color={a.color} size={22} className="mt-0.5" />}
-              <span><b>{a?.name}</b> {m.text}</span>
+              <span className="min-w-0 flex-1 break-words"><b>{a?.name}</b> {m.text}</span>
+              {close && <span className="shrink-0 text-xs font-bold uppercase">So close!</span>}
             </motion.div>
           );
         })}

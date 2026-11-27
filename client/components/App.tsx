@@ -53,7 +53,7 @@ export function App() {
       return <Game role={view.meId === view.describerId ? "describer" : "guesser"} players={view.players} meId={view.meId}
         describerId={view.describerId ?? ""} phrase={view.phrase ?? undefined} masked={masked}
         category={{ label: cat?.label ?? "", icon: cat?.icon ?? "" }} secondsLeft={secs} totalSeconds={view.totalSeconds}
-        roundNo={view.roundNo} totalRounds={view.totalRounds} clues={view.clues} chat={view.chat}
+        roundNo={view.roundNo} totalRounds={view.totalRounds} clues={view.clues} chat={view.chat} closeIds={r.closeIds}
         myPoints={view.myPoints} result={result} nextIn={secs} isHost={isHost} onSkip={r.nextRound}
         onGuess={r.guess} onSendClue={r.clue} />;
     }

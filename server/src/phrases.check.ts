@@ -1,5 +1,5 @@
 import { PHRASES } from "./phrases";
-import { norm } from "./room";
+import { norm } from "./match";
 let bad = false;
 for (const [cat, list] of Object.entries(PHRASES)) {
   const seen = new Set<string>();

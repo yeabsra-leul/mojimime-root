@@ -5,6 +5,7 @@ import {
 } from "../../shared/types";
 import { SESSION_LIMITS, type PhraseChoice, type RoomView } from "../../shared/events";
 import { checkClue } from "../../shared/clue";
+import { isClose, sameAnswer } from "./match";
 import { PHRASES } from "./phrases";
 import { CFG } from "./config";
 import { TokenBucket } from "./limit";
@@ -19,12 +20,6 @@ export interface ServerPlayer extends PlayerPublic {
 
 const REVEAL_AT = [30, 15]; // seconds remaining
 const DESCRIBER_POINTS_PER_GUESSER = 75;
-
-export const norm = (s: string) =>
-  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
-const stripArticle = (s: string) => s.toLowerCase().replace(/^(the|a|an)\s+/, "");
-export const sameAnswer = (guess: string, phrase: string) =>
-  norm(guess) === norm(phrase) || norm(stripArticle(guess)) === norm(stripArticle(phrase));
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export function makeCode(taken: (c: string) => boolean): string {
@@ -247,7 +242,8 @@ export class Room {
     return null;
   }
 
-  guess(by: string, raw: string) {
+  /** Returns the chat message id if the guess was close, so the caller can tell the guesser alone. */
+  guess(by: string, raw: string): string | undefined {
     const p = this.players.get(by);
     if (!p || this.phase !== "round" || !this.secret || by === this.describerId || p.hasGuessed) return;
     if (!p.guessLimit.take()) return; // over the rate limit: silently dropped
@@ -269,9 +265,13 @@ export class Room {
       }
       // the guess text itself is never broadcast
       this.pushChat({ kind: "system", text: `${p.name} guessed the phrase! 🎉` });
-      if (this.allGuessed()) return this.endRound();
+      if (this.allGuessed()) return void this.endRound();
     } else {
-      this.pushChat({ kind: "guess", playerId: p.id, text });
+      // everyone sees an ordinary message; closeness is never part of the shared state
+      const id = this.pushChat({ kind: "guess", playerId: p.id, text });
+      const close = isClose(text, this.secret.phrase);
+      this.touch();
+      return close ? id : undefined;
     }
     this.touch();
   }
@@ -281,9 +281,11 @@ export class Room {
     return eligible.length > 0 && eligible.every((p) => p.hasGuessed);
   }
 
-  private pushChat(m: Omit<ChatMessage, "id">) {
-    this.chat.push({ id: randomUUID().slice(0, 8), ...m });
+  private pushChat(m: Omit<ChatMessage, "id">): string {
+    const id = randomUUID().slice(0, 8);
+    this.chat.push({ id, ...m });
     if (this.chat.length > 100) this.chat.shift();
+    return id;
   }
 
   endRound(skipped = false) {

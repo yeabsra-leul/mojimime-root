@@ -1,4 +1,4 @@
-import { sameAnswer } from "./room";
+import { sameAnswer } from "./match";
 const cases: [string, string, boolean][] = [
   ["the lion king", "The Lion King", true], ["lion king", "The Lion King", true], ["The Lion King", "Lion King", true],
   ["  LION   KING  ", "The Lion King", true], ["lion-king!", "The Lion King", true], ["a lion king", "The Lion King", true],

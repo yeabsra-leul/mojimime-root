@@ -59,6 +59,8 @@ export interface ClientToServerEvents {
 export interface ServerToClientEvents {
   "room:state": (v: RoomView) => void;
   "room:closed": (reason: string) => void;
+  /** Sent only to the player whose guess (that chat message) was close. Carries nothing about how close. */
+  "guess:close": (p: { messageId: string }) => void;
   /** Server received SIGTERM and will exit in about a second. In-memory rooms will be lost. */
   "server:restarting": (message: string) => void;
 }
