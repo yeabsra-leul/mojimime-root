@@ -15,6 +15,8 @@ export interface GameProps {
   describerId: string;
   /** Only passed to the describer. Guessers never receive this. */
   phrase?: string;
+  /** Describer only: emojis blocked for this phrase. */
+  banned?: string[];
   masked: MaskedChar[][];
   /** Phrase language, and whether its letters need wider slots. */
   lang: string;
@@ -61,7 +63,7 @@ export function Game(p: GameProps) {
           overlay={over && <RoundBanner result={over} lang={p.lang} players={p.players} meId={p.meId} nextIn={p.nextIn}
             last={p.roundNo >= p.totalRounds} isHost={p.isHost} onSkip={p.onSkip} />} />
         {describing && !over
-          ? <ComposePane chat={p.chat} players={p.players} onSend={p.onSendClue} />
+          ? <ComposePane chat={p.chat} players={p.players} banned={p.banned} onSend={p.onSendClue} />
           : <div className="lg:hidden"><ChatPanel {...p} canGuess={!over && !me.hasGuessed} compact /></div>}
       </div>
 
@@ -387,7 +389,7 @@ function ChatPanel({ chat, players, meId, closeIds, canGuess, onGuess, role, res
 }
 
 /* ---------- describer compose pane ---------- */
-function ComposePane({ chat, players, onSend }: { chat: ChatMessage[]; players: PlayerPublic[]; onSend: (s: string) => void }) {
+function ComposePane({ chat, players, banned, onSend }: { chat: ChatMessage[]; players: PlayerPublic[]; banned?: string[]; onSend: (s: string) => void }) {
   const [draft, setDraft] = useState<string[]>([]);
   const [tab, setTab] = useState<"emoji" | "chat">("emoji");
   const [seen, setSeen] = useState(chat.length);
@@ -423,14 +425,18 @@ function ComposePane({ chat, players, onSend }: { chat: ChatMessage[]; players: 
       <div className={`${tab === "chat" ? "hidden lg:flex" : "flex"} min-h-0 flex-1 flex-col gap-2`}>
         <div className="flex items-center gap-2">
           <div className="emoji flex min-h-[48px] flex-1 items-center overflow-x-auto rounded-2xl border-[3px] border-dashed border-black bg-white px-2 text-[30px] leading-none" aria-label="Clue draft">
-            {draft.length === 0 ? <span className="font-body text-base font-semibold opacity-50">Your clue…</span>
+            {draft.length === 0 ? <>
+              <span className={`font-body text-base font-semibold opacity-50 ${banned?.length ? "max-lg:[@media(max-height:719px)]:hidden" : ""}`}>Your clue…</span>
+              {/* short phones have no height for the picker's note, so it sits in the empty clue box */}
+              {!!banned?.length && <span role="note" className="hidden font-body text-[11px] font-bold leading-tight max-lg:[@media(max-height:719px)]:block">🚫 This phrase’s own emoji is blocked</span>}
+            </>
               : draft.map((e, i) => <motion.span key={i} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={spring}>{e}</motion.span>)}
           </div>
           <span className="w-9 text-center text-xs font-bold opacity-60">{draft.length}/{MAX_CLUE}</span>
           <button className="btn btn-sm btn-danger !px-3" aria-label="Delete last emoji" disabled={!draft.length} onClick={() => setDraft((d) => d.slice(0, -1))}>⌫</button>
           <button className="btn btn-sm btn-success" disabled={!draft.length} onClick={send}>Send ➤</button>
         </div>
-        <EmojiPicker onPick={add} />
+        <EmojiPicker onPick={add} banned={banned} />
       </div>
     </div>
   );

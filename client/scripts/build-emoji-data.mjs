@@ -1,4 +1,5 @@
 // Generates lib/emoji-data.json, the slim picker data, from emojibase-data.
+// Also writes server/src/emoji-names.json, which the banned-emoji rule compares phrases against.
 // Re-run after upgrading the package: npm run build:emoji
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -23,3 +24,14 @@ for (const e of [...data].sort((a, b) => a.order - b.order)) {
 
 writeFileSync(new URL("../lib/emoji-data.json", import.meta.url), JSON.stringify(out) + "\n");
 console.log(Object.entries(out).map(([t, l]) => `${t} ${l.length}`).join(", "));
+
+// Official names for the server: [emoji, label, ...shortcodes]. Every version, not just the ones in the picker,
+// because a clue can be typed or sent without it. Shortcodes: CLDR (Unicode's own) and emojibase's preset.
+const require = createRequire(import.meta.url);
+const presets = ["cldr", "emojibase"].map((p) => require(`emojibase-data/en/shortcodes/${p}.json`));
+const names = data
+  .filter((e) => e.group !== undefined && e.group !== 2)
+  .sort((a, b) => a.order - b.order)
+  .map((e) => [e.emoji, ...new Set([e.label, ...presets.flatMap((p) => p[e.hexcode] ?? [])])]);
+writeFileSync(new URL("../../server/src/emoji-names.json", import.meta.url), JSON.stringify(names) + "\n");
+console.log(`server names ${names.length}`);

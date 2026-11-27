@@ -6,6 +6,8 @@ import {
 import { graphemes, isHideable } from "../../shared/text";
 import { SESSION_LIMITS, type PhraseChoice, type RoomView } from "../../shared/events";
 import { checkClue } from "../../shared/clue";
+import { findBanned } from "../../shared/ban";
+import { bansFor } from "./bans";
 import { censor, publicName } from "./moderation";
 import { isClose, sameAnswer } from "./match";
 import { ENABLED, LANGUAGES, LANGUAGE_LIST } from "./languages";
@@ -53,6 +55,8 @@ export class Room {
   usedPhrases = new Set<string>();
   choices: PhraseChoice[] | null = null;
   secret: PhraseChoice | null = null;
+  /** Emojis that would give the phrase away; only the describer is told. */
+  banned: string[] = [];
   revealed = new Set<number>();
   revealsDone = 0;
   clues: Clue[] = [];
@@ -212,7 +216,7 @@ export class Room {
   }
 
   private resetRoundState() {
-    this.describerId = null; this.choices = null; this.secret = null; this.revealed.clear(); this.revealsDone = 0;
+    this.describerId = null; this.choices = null; this.secret = null; this.banned = []; this.revealed.clear(); this.revealsDone = 0;
     this.clues = []; this.chat = []; this.deltas.clear(); this.deadline = null; this.result = null;
   }
 
@@ -301,6 +305,7 @@ export class Room {
 
   private beginRound(c: PhraseChoice) {
     this.secret = c;
+    this.banned = bansFor(c.phrase);
     this.usedPhrases.add(c.phrase);
     this.choices = null;
     this.phase = "round";
@@ -315,6 +320,8 @@ export class Room {
     if (!this.players.get(by)?.clueLimit.take()) return "Slow down!";
     const check = checkClue(emojis);
     if (!check.ok) return check.error;
+    const banned = findBanned(check.clue, this.banned);
+    if (banned) return `${banned} can't be used for this phrase`;
     if (this.clues.length >= SESSION_LIMITS.cluesPerRound) return "Too many clues";
     this.clues.push({ id: randomUUID().slice(0, 8), emojis: check.clue });
     this.touch();
@@ -472,6 +479,7 @@ export class Room {
         ? maskPhrase(this.secret!.phrase, showPhrase ? [...this.secret!.phrase].map((_, i) => i) : this.revealed)
         : null,
       phrase: showPhrase ? this.secret!.phrase : null,
+      banned: showPhrase ? this.banned : null,
       choices: this.phase === "choosing" && isDescriber ? this.choices : null,
       clues: this.clues, chat: this.chat,
       myPoints: live && this.players.get(playerId)?.hasGuessed ? this.deltas.get(playerId)?.points ?? null : null,
