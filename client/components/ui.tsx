@@ -98,6 +98,16 @@ export function useVisualViewportHeight() {
   }, []);
 }
 
+/** "Round 2/9" over "Cycle 1/3": the header's position in the game, in the lobby's wording. */
+export function RoundChip({ roundNo, totalRounds, cycleNo, cycles }: { roundNo: number; totalRounds: number; cycleNo: number; cycles: number }) {
+  return (
+    <span className="chip !flex-col !gap-0 whitespace-nowrap !rounded-2xl !bg-white !py-0 text-sm leading-tight">
+      <span>Round {roundNo}/{totalRounds}</span>
+      <span className="text-xs opacity-60">Cycle {cycleNo}/{cycles}</span>
+    </span>
+  );
+}
+
 export function AdSlot({ size = "300×250", className = "" }: { size?: string; className?: string }) {
   return (
     <div

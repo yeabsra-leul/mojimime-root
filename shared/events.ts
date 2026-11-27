@@ -27,6 +27,8 @@ export interface RoomView {
   minPlayers: number;
   roundNo: number;
   totalRounds: number;
+  /** Which cycle this round is in (a cycle is everyone describing once), out of settings.cycles. */
+  cycleNo: number;
   describerId: string | null;
   category: Category | null;
   /** Blanked phrase (describer receives it fully revealed). */

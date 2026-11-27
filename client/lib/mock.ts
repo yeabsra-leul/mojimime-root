@@ -17,7 +17,7 @@ export const mockPlayers: PlayerPublic[] = [
   P("zed", "Zed", "🐸", "#FF9F43", 180, { connected: false }),
 ];
 
-export const mockSettings: Settings = { ...DEFAULT_SETTINGS, cycles: 2 };
+export const mockSettings: Settings = { ...DEFAULT_SETTINGS };
 
 export const mockPhrase = "The Lion King";
 export const mockCategory = { id: "movies", label: "Movie", icon: "🎬" } as const;

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { ChatMessage, Clue, MaskedChar, PlayerPublic, RoundResult } from "@shared/types";
-import { AdSlot, Avatar, Card, CountUp, fireConfetti, spring, useVisualViewportHeight } from "@/components/ui";
+import { AdSlot, Avatar, Card, CountUp, RoundChip, fireConfetti, spring, useVisualViewportHeight } from "@/components/ui";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { splitEmojis } from "@/lib/emoji-utils";
 
@@ -24,6 +24,8 @@ export interface GameProps {
   totalSeconds: number;
   roundNo: number;
   totalRounds: number;
+  cycleNo: number;
+  cycles: number;
   clues: Clue[];
   chat: ChatMessage[];
   /** Ids of this player's own guesses that were close. */
@@ -71,7 +73,7 @@ export function Game(p: GameProps) {
 }
 
 /* ---------- merged header: round + timer + phrase ---------- */
-function Header({ role, phrase, masked, lang, wideGlyphs, category, players, describerId, roundNo, totalRounds, secondsLeft, totalSeconds, result }: GameProps) {
+function Header({ role, phrase, masked, lang, wideGlyphs, category, players, describerId, roundNo, totalRounds, cycleNo, cycles, secondsLeft, totalSeconds, result }: GameProps) {
   const describer = players.find((x) => x.id === describerId);
   const over = !!result;
   const low = !over && secondsLeft <= 15;
@@ -85,7 +87,7 @@ function Header({ role, phrase, masked, lang, wideGlyphs, category, players, des
   return (
     <Card className="relative shrink-0 overflow-hidden px-3 pb-4 pt-2.5 text-center" style={mine ? { background: "#FFD23F" } : undefined}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="chip whitespace-nowrap !bg-white text-sm">Round {roundNo}/{totalRounds}</span>
+        <RoundChip roundNo={roundNo} totalRounds={totalRounds} cycleNo={cycleNo} cycles={cycles} />
         <span className="chip !py-0 text-sm"><span className="emoji">{category.icon}</span>{category.label}</span>
         {over ? <span className="chip whitespace-nowrap !bg-success text-sm">Round over</span> : <motion.div
           animate={low ? { scale: [1, 1.12, 1], rotate: [-2, 2, -2] } : { scale: 1, rotate: 0 }}

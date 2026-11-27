@@ -4,13 +4,13 @@ import { CATEGORIES, type PlayerPublic } from "@shared/types";
 import type { PhraseChoice } from "@shared/events";
 import { Avatar, Card, spring } from "@/components/ui";
 
-export function Choosing({ choices, lang, describer, secondsLeft, roundNo, totalRounds, onChoose }: {
-  choices: PhraseChoice[] | null; lang: string; describer?: PlayerPublic; secondsLeft: number; roundNo: number; totalRounds: number;
+export function Choosing({ choices, lang, describer, secondsLeft, roundNo, totalRounds, cycleNo, cycles, onChoose }: {
+  choices: PhraseChoice[] | null; lang: string; describer?: PlayerPublic; secondsLeft: number; roundNo: number; totalRounds: number; cycleNo: number; cycles: number;
   onChoose: (i: number) => void;
 }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-4 px-4 py-8">
-      <p className="text-center font-display text-xl text-white [text-shadow:2px_2px_0_#000]">Round {roundNo}/{totalRounds}</p>
+      <p className="text-center font-display text-xl text-white [text-shadow:2px_2px_0_#000]">Round {roundNo}/{totalRounds} · Cycle {cycleNo}/{cycles}</p>
       {choices ? (
         <>
           <h2 className="text-center text-4xl text-white [text-shadow:3px_3px_0_#000]">Your turn! Pick a phrase</h2>

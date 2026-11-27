@@ -93,7 +93,7 @@ describe("public games", () => {
     assert.equal(a.view.minPlayers, 3);
     assert.equal(a.view.deadline, null, "no countdown below the minimum");
     assert.deepEqual(a.view.players.map((p: any) => p.isHost), [false, false]);
-    assert.deepEqual(a.view.settings, { cycles: 2, roundSeconds: 60, categories: ["movies", "songs", "countries", "food", "animals"], language: "en" });
+    assert.deepEqual(a.view.settings, { cycles: 3, roundSeconds: 60, categories: ["movies", "songs", "countries", "food", "animals"], language: "en" });
     a.socket.emit("room:settings", { ...a.view.settings, cycles: 1, roundSeconds: 90 });
     a.socket.emit("game:start");
     await wait(300);
@@ -178,21 +178,24 @@ describe("public games", () => {
     assert.equal(late.view.phrase, null);
     assert.equal(late.view.choices, null);
     assert.ok(late.view.masked.flat().some((x: any) => x.hidden));
-    assert.equal(late.view.totalRounds, 7, "3 in the first cycle, 4 in the second");
+    assert.equal(late.view.totalRounds, 11, "3 in the first cycle, then 4 in each of the other two");
 
     late.socket.emit("guess:send", phrase);
     await until("late joiner scores", () => me().score >= 100);
     const all = [...three, late];
     const describers = [await playRound(all)];
-    for (let round = 2; round <= 7; round++) {
+    for (let round = 2; round <= 11; round++) {
       await until(`round ${round}`, () => all.every((c) => c.view.phase === "choosing" && c.view.roundNo === round));
       for (const c of all) if (c.view.meId === c.view.describerId) c.view.choices.forEach((x: any) => secrets.add(x.phrase));
+      assert.equal(all[0].view.cycleNo, round <= 3 ? 1 : round <= 7 ? 2 : 3);
       describers.push(await playRound(all));
     }
     assert.equal(new Set(describers.slice(0, 3)).size, 3);
     assert.ok(!describers.slice(0, 3).includes(late.view.meId), "not in the cycle they joined");
-    assert.equal(new Set(describers.slice(3)).size, 4);
-    assert.ok(describers.slice(3).includes(late.view.meId), "describes in the next cycle");
+    for (const cycle of [describers.slice(3, 7), describers.slice(7)]) {
+      assert.equal(new Set(cycle).size, 4);
+      assert.ok(cycle.includes(late.view.meId), "describes from the next cycle on");
+    }
 
     // every payload any player got while not describing, over the whole game
     let checked = 0;

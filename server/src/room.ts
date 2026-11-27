@@ -22,7 +22,7 @@ export interface ServerPlayer extends PlayerPublic {
 
 /** Public rooms have no host, so their settings are fixed. */
 export const PUBLIC_SETTINGS: Readonly<Settings> = {
-  cycles: 2, roundSeconds: 60, categories: CATEGORIES.map((c) => c.id), language: "en",
+  cycles: DEFAULT_SETTINGS.cycles, roundSeconds: 60, categories: CATEGORIES.map((c) => c.id), language: "en",
 };
 
 const REVEAL_AT = [30, 15]; // seconds remaining
@@ -463,6 +463,8 @@ export class Room {
       isPublic: this.isPublic, minPlayers: this.isPublic ? CFG.minPublicPlayers : MIN_PLAYERS,
       roundNo: Math.min(this.roundIdx + 1, this.isPublic ? this.publicTotalRounds() : this.totalRounds),
       totalRounds: this.isPublic ? (this.phase === "lobby" ? 0 : this.publicTotalRounds()) : this.totalRounds,
+      // a cycle is everyone describing once; a round is one describer's turn
+      cycleNo: this.isPublic ? this.cycle : this.order.length ? Math.min(Math.floor(this.roundIdx / this.order.length) + 1, this.settings.cycles) : 0,
       describerId: this.describerId,
       category: live ? this.secret!.category : null,
       masked: live

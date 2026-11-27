@@ -40,7 +40,7 @@ export interface LanguageInfo {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  cycles: 1,
+  cycles: 3,
   roundSeconds: 60,
   categories: ["movies", "songs", "countries", "food", "animals"],
   language: "en",

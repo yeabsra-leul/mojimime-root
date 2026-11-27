@@ -44,7 +44,7 @@ export function App() {
         onSettings={r.settings} onStart={r.start} onLeave={r.leave} />;
     case "choosing":
       return <Choosing choices={view.choices} lang={view.settings.language} describer={describer} secondsLeft={secs} roundNo={view.roundNo}
-        totalRounds={view.totalRounds} onChoose={r.choose} />;
+        totalRounds={view.totalRounds} cycleNo={view.cycleNo} cycles={view.settings.cycles} onChoose={r.choose} />;
     // one Game instance covers the live round and the break after it, so the layout never switches
     case "round":
     case "roundEnd": {
@@ -55,7 +55,7 @@ export function App() {
         describerId={view.describerId ?? ""} phrase={view.phrase ?? undefined} masked={masked}
         lang={view.settings.language} wideGlyphs={view.languages.find((l) => l.id === view.settings.language)?.wideGlyphs}
         category={{ label: cat?.label ?? "", icon: cat?.icon ?? "" }} secondsLeft={secs} totalSeconds={view.totalSeconds}
-        roundNo={view.roundNo} totalRounds={view.totalRounds} clues={view.clues} chat={view.chat} closeIds={r.closeIds}
+        roundNo={view.roundNo} totalRounds={view.totalRounds} cycleNo={view.cycleNo} cycles={view.settings.cycles} clues={view.clues} chat={view.chat} closeIds={r.closeIds}
         myPoints={view.myPoints} result={result} nextIn={secs} isHost={isHost} onSkip={r.nextRound}
         onGuess={r.guess} onSendClue={r.clue} />;
     }

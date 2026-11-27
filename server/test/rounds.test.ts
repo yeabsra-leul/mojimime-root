@@ -44,3 +44,29 @@ test("the break keeps chat and clues and carries the result and a server deadlin
   assert.ok(v.chat.some((m) => m.text === "definitely wrong"));
   assert.equal(v.myPoints, null);
 });
+
+test("a game is 3 cycles by default, public and private, and the view says which cycle it is in", () => {
+  assert.equal(new Room("PUBL", () => {}, true).settings.cycles, 3);
+  const { room, host, bob } = liveRound();
+  assert.equal(room.settings.cycles, 3);
+  assert.equal(room.totalRounds, 9);
+  const seen: number[] = [];
+  for (let round = 1; round <= 9; round++) {
+    seen.push(room.viewFor(bob.id).cycleNo);
+    if (room.phase === "choosing") room.choose(room.describerId!, 0);
+    room.endRound();
+    room.skipWait(host.id);
+  }
+  assert.deepEqual(seen, [1, 1, 1, 2, 2, 2, 3, 3, 3]);
+  assert.equal(room.phase, "final");
+});
+
+test("the host can still pick 1 to 3 cycles, nothing else", () => {
+  const room = new Room("LOBB", () => {});
+  const owner = room.addPlayer("Ann", "😎", "s1");
+  assert.ok(typeof owner !== "string");
+  for (const [asked, got] of [[1, 1], [2, 2], [4, 2], [0, 2], [3, 3]]) {
+    room.updateSettings(owner.id, { ...room.settings, cycles: asked as 1 });
+    assert.equal(room.settings.cycles, got);
+  }
+});

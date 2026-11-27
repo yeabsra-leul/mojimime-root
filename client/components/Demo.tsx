@@ -81,7 +81,7 @@ export function Demo() {
         <Game role={guessRole} players={players.map((p) => (screen === "describer" ? { ...p, hasGuessed: p.id === "pixel" || p.id === "luna" } : p))}
           meId={ME} describerId={screen === "describer" ? ME : "mia"} phrase={screen === "describer" ? mockPhrase : undefined}
           masked={screen === "describer" ? maskPhrase(mockPhrase, [...mockPhrase].map((_, i) => i)) : masked} lang="en"
-          category={mockCategory} secondsLeft={secs} totalSeconds={TOTAL} roundNo={3} totalRounds={12}
+          category={mockCategory} secondsLeft={secs} totalSeconds={TOTAL} roundNo={3} totalRounds={12} cycleNo={1} cycles={3}
           clues={clues} chat={chat} closeIds={new Set<string>()} onGuess={onGuess} onSendClue={onSendClue}
           myPoints={me.find((p) => p.id === ME)?.hasGuessed ? 200 : null} result={onBreak ? mockRound : null}
           nextIn={roundEndIn} isHost onSkip={() => setScreen("guesser")} />
