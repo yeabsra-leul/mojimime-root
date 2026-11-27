@@ -375,6 +375,7 @@ export class Room {
       phrase: showPhrase ? this.secret!.phrase : null,
       choices: this.phase === "choosing" && isDescriber ? this.choices : null,
       clues: this.clues, chat: this.chat,
+      myPoints: live && this.players.get(playerId)?.hasGuessed ? this.deltas.get(playerId)?.points ?? null : null,
       totalSeconds: this.settings.roundSeconds,
       deadline: this.deadline, serverNow: Date.now(),
       result: this.phase === "roundEnd" ? this.result : null,

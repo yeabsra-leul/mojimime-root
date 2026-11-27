@@ -1,11 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import { CATEGORIES } from "@shared/types";
+import { CATEGORIES, maskPhrase } from "@shared/types";
 import { Home } from "@/screens/Home";
 import { Lobby } from "@/screens/Lobby";
 import { Choosing } from "@/screens/Choosing";
 import { Game } from "@/screens/Game";
-import { RoundEnd } from "@/screens/RoundEnd";
 import { Final } from "@/screens/Final";
 import { fireConfetti } from "@/components/ui";
 import { useCountdown, useRoom } from "@/lib/useRoom";
@@ -45,17 +44,19 @@ export function App() {
     case "choosing":
       return <Choosing choices={view.choices} describer={describer} secondsLeft={secs} roundNo={view.roundNo}
         totalRounds={view.totalRounds} onChoose={r.choose} />;
-    case "round": {
-      const cat = CATEGORIES.find((c) => c.id === view.category);
+    // one Game instance covers the live round and the break after it, so the layout never switches
+    case "round":
+    case "roundEnd": {
+      const result = view.phase === "roundEnd" ? view.result : null;
+      const cat = CATEGORIES.find((c) => c.id === (result?.category ?? view.category));
+      const masked = result ? maskPhrase(result.phrase, [...result.phrase].map((_, k) => k)) : view.masked ?? [];
       return <Game role={view.meId === view.describerId ? "describer" : "guesser"} players={view.players} meId={view.meId}
-        describerId={view.describerId ?? ""} phrase={view.phrase ?? undefined} masked={view.masked ?? []}
+        describerId={view.describerId ?? ""} phrase={view.phrase ?? undefined} masked={masked}
         category={{ label: cat?.label ?? "", icon: cat?.icon ?? "" }} secondsLeft={secs} totalSeconds={view.totalSeconds}
         roundNo={view.roundNo} totalRounds={view.totalRounds} clues={view.clues} chat={view.chat}
+        myPoints={view.myPoints} result={result} nextIn={secs} isHost={isHost} onSkip={r.nextRound}
         onGuess={r.guess} onSendClue={r.clue} />;
     }
-    case "roundEnd":
-      return view.result && <RoundEnd result={view.result} players={view.players} meId={view.meId} nextIn={secs}
-        roundNo={view.roundNo} totalRounds={view.totalRounds} isHost={isHost} onNext={r.nextRound} />;
     case "final":
       return <Final players={view.players} meId={view.meId} isHost={isHost} onAgain={r.again} onLeave={r.leave} />;
   }

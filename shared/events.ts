@@ -31,6 +31,8 @@ export interface RoomView {
   choices: PhraseChoice[] | null;
   clues: Clue[];
   chat: ChatMessage[];
+  /** Points the recipient earned by guessing this round; null until they guess (and outside live rounds). */
+  myPoints: number | null;
   totalSeconds: number;
   /** Epoch ms deadline for the current phase (choosing / round / roundEnd). */
   deadline: number | null;

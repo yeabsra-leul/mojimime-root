@@ -10,7 +10,7 @@
 Run against a live server; see the comments in `server/package.json` for the env each one needs
 (`GRACE_MS`, `EMPTY_ROOM_MS`, `IDLE_ROOM_MS` shorten the timers for the disconnect / cleanup tests).
 `npm run check:phrases` validates 100+ unique phrases per category; `npm run check:match` covers guess normalisation.
-`npm run test:clue` covers the clue validator (`shared/clue.ts`); no server needed.
+`npm run test:clue` covers the clue validator (`shared/clue.ts`) and `npm run test:rounds` the round / break views; no server needed.
 
 ## Emoji data
 `client/lib/emoji-data.json` is generated from `emojibase-data` (Emoji 15.0 and older, no skin-tone variants).

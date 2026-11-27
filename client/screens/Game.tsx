@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import type { ChatMessage, Clue, MaskedChar, PlayerPublic } from "@shared/types";
-import { Avatar, Card, CountUp, spring, useVisualViewportHeight } from "@/components/ui";
+import type { ChatMessage, Clue, MaskedChar, PlayerPublic, RoundResult } from "@shared/types";
+import { AdSlot, Avatar, Card, CountUp, fireConfetti, spring, useVisualViewportHeight } from "@/components/ui";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { splitEmojis } from "@/lib/emoji-utils";
 
@@ -23,6 +23,14 @@ export interface GameProps {
   totalRounds: number;
   clues: Clue[];
   chat: ChatMessage[];
+  /** Points this player earned by guessing, once they have. */
+  myPoints: number | null;
+  /** Set during the break between rounds; null while the round is live. */
+  result: RoundResult | null;
+  /** Seconds until the next round, from the server's deadline. */
+  nextIn: number;
+  isHost: boolean;
+  onSkip: () => void;
   onGuess: (text: string) => void;
   onSendClue: (emojis: string) => void;
 }
@@ -31,30 +39,37 @@ export function Game(p: GameProps) {
   useVisualViewportHeight();
   const me = p.players.find((x) => x.id === p.meId)!;
   const describing = p.role === "describer";
+  const over = p.result;
+  const deltas = over ? new Map(over.deltas.map((d) => [d.playerId, d.points])) : undefined;
 
   return (
     <div className="mx-auto flex h-[var(--app-h)] w-full max-w-6xl flex-col gap-2 overflow-hidden p-2 lg:flex-row lg:gap-4 lg:p-4">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 lg:gap-3">
         <Header {...p} />
-        <ScoreStrip players={p.players} describerId={p.describerId} meId={p.meId} />
-        <Board clues={p.clues} describing={describing} />
-        {describing
+        {/* Ads only in the break. Header above and a button-free score row (or the board's text) below keep it clear of taps. */}
+        {over && <AdPanel />}
+        <ScoreStrip players={p.players} describerId={p.describerId} meId={p.meId} deltas={deltas} />
+        <Board clues={p.clues} describing={describing}
+          overlay={over && <RoundBanner result={over} players={p.players} meId={p.meId} nextIn={p.nextIn}
+            last={p.roundNo >= p.totalRounds} isHost={p.isHost} onSkip={p.onSkip} />} />
+        {describing && !over
           ? <ComposePane chat={p.chat} players={p.players} onSend={p.onSendClue} />
-          : <div className="lg:hidden"><ChatPanel {...p} canGuess={!me.hasGuessed} compact /></div>}
+          : <div className="lg:hidden"><ChatPanel {...p} canGuess={!over && !me.hasGuessed} compact /></div>}
       </div>
 
       <aside className="hidden w-[340px] shrink-0 flex-col gap-3 lg:flex">
-        <ScorePanel players={p.players} describerId={p.describerId} meId={p.meId} />
-        <ChatPanel {...p} canGuess={!describing && !me.hasGuessed} className="min-h-0 flex-1" />
+        <ScorePanel players={p.players} describerId={p.describerId} meId={p.meId} deltas={deltas} />
+        <ChatPanel {...p} canGuess={!over && !describing && !me.hasGuessed} className="min-h-0 flex-1" />
       </aside>
     </div>
   );
 }
 
 /* ---------- merged header: round + timer + phrase ---------- */
-function Header({ role, phrase, masked, category, players, describerId, roundNo, totalRounds, secondsLeft, totalSeconds }: GameProps) {
+function Header({ role, phrase, masked, category, players, describerId, roundNo, totalRounds, secondsLeft, totalSeconds, result }: GameProps) {
   const describer = players.find((x) => x.id === describerId);
-  const low = secondsLeft <= 15;
+  const over = !!result;
+  const low = !over && secondsLeft <= 15;
   const pct = Math.max(0, Math.min(1, secondsLeft / totalSeconds));
   const mine = role === "describer";
   return (
@@ -62,7 +77,7 @@ function Header({ role, phrase, masked, category, players, describerId, roundNo,
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="chip !bg-white text-sm">Round {roundNo}/{totalRounds}</span>
         <span className="chip !py-0 text-sm"><span className="emoji">{category.icon}</span>{category.label}</span>
-        <motion.div
+        {over ? <span className="chip !bg-success text-sm">Round over</span> : <motion.div
           animate={low ? { scale: [1, 1.12, 1], rotate: [-2, 2, -2] } : { scale: 1, rotate: 0 }}
           transition={low ? { duration: 0.8, repeat: Infinity } : { duration: 0.2 }}
           className="flex items-center gap-1 rounded-full border-[3px] border-black px-2.5 py-0 font-display text-xl"
@@ -70,12 +85,12 @@ function Header({ role, phrase, masked, category, players, describerId, roundNo,
           role="timer" aria-label={`${secondsLeft} seconds left`}
         >
           <span className="emoji text-base">⏱️</span><span className="tabular-nums">{secondsLeft}</span>
-        </motion.div>
+        </motion.div>}
       </div>
-      <div className={`mb-1 text-xs font-bold sm:text-sm ${mine ? "hidden sm:block" : ""}`}>
+      <div className={`mb-1 text-xs font-bold sm:text-sm ${over ? "hidden" : mine ? "hidden sm:block" : ""}`}>
         {mine ? "Your phrase — describe it with emojis only!" : <><span className="emoji">✏️</span> {describer?.name} is describing</>}
       </div>
-      <div className="flex flex-wrap justify-center gap-x-6 gap-y-2" aria-label={mine ? phrase : "Hidden phrase"}>
+      <div className={`flex-wrap justify-center gap-x-6 gap-y-2 ${over ? "hidden lg:flex" : "flex"}`} aria-label={over ? result.phrase : mine ? phrase : "Hidden phrase"}>
         {masked.map((w, wi) => (
           <div key={wi} className="flex gap-[5px] sm:gap-[7px]">
             {w.map((c, ci) => (
@@ -89,9 +104,11 @@ function Header({ role, phrase, masked, category, players, describerId, roundNo,
           </div>
         ))}
       </div>
-      <div className="absolute inset-x-0 bottom-0 h-[7px] border-t-[3px] border-black bg-white">
-        <div className="h-full transition-[width] duration-1000 ease-linear" style={{ width: `${pct * 100}%`, background: low ? "#FF5C5C" : "#5BE37D" }} />
-      </div>
+      {!over && (
+        <div className="absolute inset-x-0 bottom-0 h-[7px] border-t-[3px] border-black bg-white">
+          <div className="h-full transition-[width] duration-1000 ease-linear" style={{ width: `${pct * 100}%`, background: low ? "#FF5C5C" : "#5BE37D" }} />
+        </div>
+      )}
     </Card>
   );
 }
@@ -109,7 +126,17 @@ function Badges({ p, describerId }: { p: PlayerPublic; describerId: string }) {
   );
 }
 
-function ScorePanel({ players, describerId, meId }: { players: PlayerPublic[]; describerId: string; meId: string }) {
+type ScoreProps = { players: PlayerPublic[]; describerId: string; meId: string; deltas?: Map<string, number> };
+
+function Delta({ points }: { points?: number }) {
+  if (!points) return null;
+  return (
+    <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={spring}
+      className="rounded-full border-2 border-black bg-success px-1 font-display text-sm leading-tight">+{points}</motion.span>
+  );
+}
+
+function ScorePanel({ players, describerId, meId, deltas }: ScoreProps) {
   return (
     <Card tilt={0.5} className="max-h-[48%] shrink-0 overflow-y-auto p-3 scroll-chunky">
       <h2 className="mb-2 text-xl">Scoreboard</h2>
@@ -122,6 +149,7 @@ function ScorePanel({ players, describerId, meId }: { players: PlayerPublic[]; d
             <Avatar emoji={p.avatar} color={p.color} size={34} dim={!p.connected} />
             <span className="min-w-0 flex-1 truncate font-bold">{p.name}</span>
             <Badges p={p} describerId={describerId} />
+            <Delta points={deltas?.get(p.id)} />
             <span className="font-display text-lg"><CountUp key={p.score} to={p.score} duration={0.6} /></span>
           </motion.li>
         ))}
@@ -130,12 +158,16 @@ function ScorePanel({ players, describerId, meId }: { players: PlayerPublic[]; d
   );
 }
 
-function ScoreStrip({ players, describerId, meId }: { players: PlayerPublic[]; describerId: string; meId: string }) {
-  const [open, setOpen] = useState(false);
+function ScoreStrip({ players, describerId, meId, deltas }: ScoreProps) {
+  const [expanded, setOpen] = useState(false);
+  // In the break the strip is not a button, so nothing tappable borders the ad.
+  const locked = !!deltas;
+  const open = expanded && !locked;
+  const Row = locked ? "div" : "button";
   const sorted = [...players].sort(byScore);
   return (
     <div className="card lg:hidden">
-      <button className="flex w-full items-center gap-2 px-2 py-1.5" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Row className="flex w-full items-center gap-2 px-2 py-1.5" aria-expanded={locked ? undefined : open} onClick={locked ? undefined : () => setOpen(!open)}>
         <div className="scroll-chunky flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
           {sorted.map((p, i) => (
             <span key={p.id} className="flex shrink-0 items-center gap-1 rounded-full border-[3px] border-black bg-white py-0.5 pl-0.5 pr-2 text-sm font-bold"
@@ -144,11 +176,12 @@ function ScoreStrip({ players, describerId, meId }: { players: PlayerPublic[]; d
               <span className="opacity-60">{i + 1}.</span>{p.score}
               {p.id === describerId && <span className="emoji">✏️</span>}
               {p.hasGuessed && <span className="emoji">✅</span>}
+              <Delta points={deltas?.get(p.id)} />
             </span>
           ))}
         </div>
-        <motion.span animate={{ rotate: open ? 180 : 0 }} className="font-display text-lg">▾</motion.span>
-      </button>
+        {!locked && <motion.span animate={{ rotate: open ? 180 : 0 }} className="font-display text-lg">▾</motion.span>}
+      </Row>
       <AnimatePresence initial={false}>
         {open && (
           <motion.ol initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} transition={spring}
@@ -180,7 +213,7 @@ function fitSize(n: number, w: number, h: number, min: number, max: number) {
   return min;
 }
 
-function Board({ clues, describing }: { clues: Clue[]; describing: boolean }) {
+function Board({ clues, describing, overlay }: { clues: Clue[]; describing: boolean; overlay?: React.ReactNode }) {
   const latest = clues[clues.length - 1];
   const older = clues.slice(0, -1);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -200,7 +233,7 @@ function Board({ clues, describing }: { clues: Clue[]; describing: boolean }) {
   }, [n, older.length]);
 
   return (
-    <Card tilt={0.4} className="flex min-h-[110px] flex-1 flex-col overflow-hidden p-2">
+    <Card tilt={0.4} className="relative flex min-h-[110px] flex-1 flex-col overflow-hidden p-2">
       {clues.length === 0 && (
         <p className="m-auto text-center text-xl font-bold opacity-60">
           {describing ? "Pick emojis below and hit send 👇" : "Waiting for the first clue… 👀"}
@@ -224,12 +257,67 @@ function Board({ clues, describing }: { clues: Clue[]; describing: boolean }) {
           )}
         </AnimatePresence>
       </div>
+      {overlay}
     </Card>
   );
 }
 
+/* ---------- between rounds ---------- */
+function RoundBanner({ result, players, meId, nextIn, last, isHost, onSkip }: {
+  result: RoundResult; players: PlayerPublic[]; meId: string; nextIn: number; last: boolean; isHost: boolean; onSkip: () => void;
+}) {
+  const anyGuessed = result.deltas.some((d) => d.guessed);
+  useEffect(() => { if (anyGuessed && !result.skipped) fireConfetti({ x: 0.5, y: 0.35 }); }, [anyGuessed, result.skipped]);
+  // players who have since left are dropped from the list
+  const scorers = result.deltas
+    .filter((d) => d.points > 0 || d.guessed)
+    .flatMap((d) => { const player = players.find((x) => x.id === d.playerId); return player ? [{ ...d, player }] : []; })
+    .sort((a, b) => b.points - a.points);
+  const mine = result.deltas.find((d) => d.playerId === meId)?.points ?? 0;
+
+  return (
+    <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} transition={spring} role="status"
+      className="absolute inset-0 z-10 flex flex-col bg-primary text-center">
+      <div className="scroll-chunky flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto p-2">
+        {result.skipped && <div className="rounded-xl border-[3px] border-black bg-danger px-3 py-0.5 text-sm font-bold">The describer left — round skipped</div>}
+        <div className="text-xs font-bold uppercase tracking-widest opacity-70">The phrase was</div>
+        <div className="font-display text-3xl leading-tight lg:text-5xl">{result.phrase}</div>
+        <div className="font-display text-2xl">
+          You got <CountUp to={mine} prefix="+" duration={0.9} />
+        </div>
+        {!anyGuessed && <div className="font-bold">Nobody guessed it 🙈</div>}
+        <ul className="flex flex-wrap justify-center gap-1.5">
+          {scorers.map((s) => (
+            <li key={s.playerId} className="flex items-center gap-1 rounded-full border-[3px] border-black bg-white py-0.5 pl-0.5 pr-2 text-sm font-bold">
+              <Avatar emoji={s.player.avatar} color={s.player.color} size={22} />
+              <span className="max-w-[9ch] truncate">{s.player.name}</span>
+              <span title={s.role === "describer" ? "Describer" : "Guessed it"} className="emoji">{s.role === "describer" ? "✏️" : "✅"}</span>
+              <span className="font-display"><CountUp to={s.points} prefix="+" duration={0.9} /></span>
+            </li>
+          ))}
+        </ul>
+        <div className="emoji flex flex-wrap justify-center gap-x-3 text-2xl leading-tight opacity-80" aria-label="Clues from this round">
+          {result.clues.map((c) => <span key={c.id}>{c.emojis}</span>)}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center justify-center gap-3 border-t-[3px] border-black bg-paper px-2 py-1.5">
+        <span className="font-bold">{last ? "Final results" : "Next round"} in <span className="font-display text-xl tabular-nums">{nextIn}</span></span>
+        {isHost && <button className="btn btn-sm btn-success" onClick={onSkip}>Skip ➤</button>}
+      </div>
+    </motion.div>
+  );
+}
+
+function AdPanel() {
+  return (
+    <aside className="shrink-0" aria-label="Advertisement">
+      <AdSlot size="320×100 — between rounds" />
+    </aside>
+  );
+}
+
 /* ---------- chat ---------- */
-function ChatPanel({ chat, players, canGuess, onGuess, role, compact, className = "" }:
+function ChatPanel({ chat, players, canGuess, onGuess, role, result, myPoints, compact, className = "" }:
   GameProps & { canGuess: boolean; compact?: boolean; className?: string }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -243,7 +331,7 @@ function ChatPanel({ chat, players, canGuess, onGuess, role, compact, className 
   };
   return (
     <div className={`card flex flex-col overflow-hidden ${className}`}>
-      <div ref={ref} className={`scroll-chunky flex flex-col gap-1 overflow-y-auto px-3 py-2 ${compact ? "h-[clamp(84px,22vh,200px)]" : "min-h-0 flex-1"}`} aria-live="polite">
+      <div ref={ref} className={`scroll-chunky flex flex-col gap-1 overflow-y-auto px-3 py-2 ${compact ? (result ? "h-[clamp(64px,13vh,200px)]" : "h-[clamp(84px,22vh,200px)]") : "min-h-0 flex-1"}`} aria-live="polite">
         {chat.map((m) => {
           if (m.kind !== "guess") {
             return <div key={m.id} className="self-center rounded-full border-[3px] border-black bg-success px-3 py-0.5 text-sm font-bold">{m.text}</div>;
@@ -257,15 +345,21 @@ function ChatPanel({ chat, players, canGuess, onGuess, role, compact, className 
           );
         })}
       </div>
+      {role === "guesser" && !result && myPoints !== null && (
+        <motion.div initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={spring} role="status"
+          className="border-t-[3px] border-black bg-success px-3 py-1 text-center font-display text-xl">
+          🎉 You got it! +{myPoints}
+        </motion.div>
+      )}
       {role === "guesser" ? (
         <form onSubmit={submit} className="flex gap-2 border-t-[3px] border-black bg-paper p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           <input className="field" value={text} onChange={(e) => setText(e.target.value)} disabled={!canGuess}
-            placeholder={canGuess ? "Type your guess…" : "You got it! 🎉 Sit tight…"} aria-label="Your guess"
+            placeholder={canGuess ? "Type your guess…" : result ? "Round over" : "Sit tight…"} aria-label="Your guess"
             autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send" maxLength={60} />
           <button className="btn btn-success shrink-0 !px-5" disabled={!canGuess || !text.trim()}>Guess</button>
         </form>
       ) : (
-        <div className="border-t-[3px] border-black bg-paper px-3 py-1.5 text-center text-sm font-bold opacity-70">👀 Guesses show up here — no peeking at the answer, you wrote it!</div>
+        <div className="border-t-[3px] border-black bg-paper px-3 py-1.5 text-center text-sm font-bold opacity-70">{result ? "Round over — next one is on its way" : "👀 Guesses show up here — no peeking at the answer, you wrote it!"}</div>
       )}
     </div>
   );

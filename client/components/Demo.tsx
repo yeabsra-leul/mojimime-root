@@ -8,7 +8,6 @@ import { maskPhrase, type ChatMessage, type Clue, type Settings } from "@shared/
 import { Home } from "@/screens/Home";
 import { Lobby } from "@/screens/Lobby";
 import { Game } from "@/screens/Game";
-import { RoundEnd } from "@/screens/RoundEnd";
 import { Final } from "@/screens/Final";
 import { fireConfetti } from "@/components/ui";
 import { ME, mockCategory, mockChat, mockClues, mockPhrase, mockPlayers, mockRevealOrder, mockRound, mockSettings } from "@/lib/mock";
@@ -37,6 +36,7 @@ export function Demo() {
   }, []);
 
   const inGame = screen === "guesser" || screen === "describer";
+  const onBreak = screen === "roundEnd";
   useEffect(() => {
     if (!inGame) return;
     const t = setInterval(() => setSecs((s) => (s <= 0 ? TOTAL : s - 1)), 1000);
@@ -77,15 +77,14 @@ export function Demo() {
         <Lobby code="K7QP" players={players} meId={ME} settings={settings} onSettings={setSettings}
           onStart={() => setScreen("guesser")} onLeave={() => setScreen("home")} />
       )}
-      {inGame && (
+      {(inGame || onBreak) && (
         <Game role={guessRole} players={players.map((p) => (screen === "describer" ? { ...p, hasGuessed: p.id === "pixel" || p.id === "luna" } : p))}
           meId={ME} describerId={screen === "describer" ? ME : "mia"} phrase={screen === "describer" ? mockPhrase : undefined}
           masked={screen === "describer" ? maskPhrase(mockPhrase, [...mockPhrase].map((_, i) => i)) : masked}
           category={mockCategory} secondsLeft={secs} totalSeconds={TOTAL} roundNo={3} totalRounds={12}
-          clues={clues} chat={chat} onGuess={onGuess} onSendClue={onSendClue} />
-      )}
-      {screen === "roundEnd" && (
-        <RoundEnd result={mockRound} players={players} meId={ME} nextIn={roundEndIn} roundNo={3} totalRounds={12} isHost onNext={() => setScreen("guesser")} />
+          clues={clues} chat={chat} onGuess={onGuess} onSendClue={onSendClue}
+          myPoints={me.find((p) => p.id === ME)?.hasGuessed ? 200 : null} result={onBreak ? mockRound : null}
+          nextIn={roundEndIn} isHost onSkip={() => setScreen("guesser")} />
       )}
       {screen === "final" && <Final players={players} meId={ME} isHost onAgain={() => setScreen("lobby")} onLeave={() => setScreen("home")} />}
 
