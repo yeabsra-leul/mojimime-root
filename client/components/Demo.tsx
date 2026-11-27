@@ -74,17 +74,17 @@ export function Demo() {
     <>
       {screen === "home" && <Home online={12} onPlay={() => setScreen("lobby")} onCreate={() => setScreen("lobby")} onJoin={() => setScreen("lobby-guest")} />}
       {(screen === "lobby" || screen === "lobby-guest") && (
-        <Lobby code="K7QP" players={players} meId={ME} settings={settings} languages={[{ id: "en", label: "English" }]} isPublic={false} minPlayers={2} startsIn={null} onSettings={setSettings}
+        <Lobby code="K7QP" players={players} meId={ME} settings={settings} languages={[{ id: "en", label: "English" }]} isPublic={false} minPlayers={2} startsIn={null} startCountdownSeconds={5} onSettings={setSettings}
           onStart={() => setScreen("guesser")} onLeave={() => setScreen("home")} />
       )}
       {(inGame || onBreak) && (
         <Game role={guessRole} players={players.map((p) => (screen === "describer" ? { ...p, hasGuessed: p.id === "pixel" || p.id === "luna" } : p))}
           meId={ME} describerId={screen === "describer" ? ME : "mia"} phrase={screen === "describer" ? mockPhrase : undefined}
           masked={screen === "describer" ? maskPhrase(mockPhrase, [...mockPhrase].map((_, i) => i)) : masked} lang="en"
-          category={mockCategory} secondsLeft={secs} totalSeconds={TOTAL} roundNo={3} totalRounds={12}
+          category={mockCategory} secondsLeft={secs} totalSeconds={TOTAL} roundNo={3} totalRounds={12} cycleNo={1} cycles={3}
           clues={clues} chat={chat} closeIds={new Set<string>()} onGuess={onGuess} onSendClue={onSendClue}
           myPoints={me.find((p) => p.id === ME)?.hasGuessed ? 200 : null} result={onBreak ? mockRound : null}
-          nextIn={roundEndIn} isHost onSkip={() => setScreen("guesser")} />
+          nextIn={roundEndIn} isHost onSkip={() => setScreen("guesser")} onLeave={() => setScreen("home")} />
       )}
       {screen === "final" && <Final players={players} meId={ME} isHost nextGameIn={null} onAgain={() => setScreen("lobby")} onLeave={() => setScreen("home")} />}
 

@@ -25,8 +25,12 @@ export interface RoomView {
   isPublic: boolean;
   /** Connected players needed to start. */
   minPlayers: number;
+  /** Public rooms: length of the auto-start countdown. */
+  startCountdownSeconds: number;
   roundNo: number;
   totalRounds: number;
+  /** Which cycle this round is in (a cycle is everyone describing once), out of settings.cycles. */
+  cycleNo: number;
   describerId: string | null;
   category: Category | null;
   /** Blanked phrase (describer receives it fully revealed). */
@@ -54,7 +58,8 @@ export interface ClientToServerEvents {
   "room:join": (p: { code: string; name: string; avatar: string; token?: string }, cb: (r: Ack<{ token: string; code: string }>) => void) => void;
   /** Matchmaking: the server chooses (or opens) a public room. */
   "room:play": (p: { name: string; avatar: string }, cb: (r: Ack<{ token: string; code: string }>) => void) => void;
-  "room:leave": () => void;
+  /** Give up a seat for good. Naming it lets a message queued while offline still apply after reconnecting. */
+  "room:leave": (seat?: { code: string; token: string }) => void;
   "room:settings": (s: Settings) => void;
   "game:start": () => void;
   "game:again": () => void;

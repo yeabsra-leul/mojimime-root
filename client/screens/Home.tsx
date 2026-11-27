@@ -9,7 +9,7 @@ const STEPS = [
   { icon: "🎭", title: "Pick a phrase", text: "The describer secretly picks 1 of 3 phrases — movies, songs, countries, food or animals." },
   { icon: "🙊", title: "Emojis only", text: "No words, no letters, no numbers. Just emoji clues, as many as you like." },
   { icon: "⌨️", title: "Guess fast", text: "Everyone else types guesses in chat. Faster guesses score more!" },
-  { icon: "🏆", title: "60 seconds", text: "Letters get revealed at 30s and 15s. Everybody describes once per cycle." },
+  { icon: "🏆", title: "60 seconds", text: "Letters get revealed at 30s and 15s. In each cycle everyone describes once; a game is 3 cycles by default." },
 ];
 
 export function Home({ onPlay, onCreate, onJoin, online = null, initialCode = "", busy = false, error = null }: {

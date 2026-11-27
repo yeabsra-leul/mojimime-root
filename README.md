@@ -15,17 +15,24 @@ normalisation. `npm run test:lang` plays an Amharic round and an English one.
 (it starts its own server on port 4020); the others need no server.
 
 ## Public games ("Play") and private rooms
+A **round** is one describer's turn. A **cycle** is everyone describing once. A game is **3 cycles** by default (a
+private room's host can pick 1-3), and the game header shows both, e.g. "Round 2/9, Cycle 1/3".
+
 - **Create private room**: a host, settings and a 4-letter code, as before. Never matched into.
 - **Play**: the server picks the public room with the most connected players that has a free seat (10 max), or
-  opens one. No host; 2 cycles of 60s rounds, all categories, English. The game starts 20s after
-  `MIN_PUBLIC_PLAYERS` (default 3) are connected. People can join mid-game: they guess at once and describe from
+  opens one. No host; 3 cycles, 60s rounds, all categories, English. The game starts
+  `PUBLIC_START_COUNTDOWN_S` seconds (default 5) after `MIN_PUBLIC_PLAYERS` (default 3) are connected. Joining
+  during the countdown doesn't reset it; dropping below the minimum cancels it. People can join mid-game: they guess at once and describe from
   the next cycle. The podium shows for 10s, then the room waits for the next game.
 - The home screen's "players online" counts public games only.
 - Public names have links and control characters removed, and names and chat go through a **basic English word
   filter** (`server/src/blocklist.ts`). It is easy to get around and is not a substitute for reporting, blocking or
   human moderation, none of which exist yet.
 
-`npm run test:public` (ports 4050 and 4051) and `npm run test:names` cover this.
+`npm run test:public` (ports 4050-4052) and `npm run test:names` cover this.
+
+Every in-room screen has a **Leave** button (top left). During a game it asks first, because the score is lost.
+Leaving removes the player at once and forgets the saved rejoin token (`npm run test:leave`, port 4060).
 
 ## Phrase languages
 

@@ -9,7 +9,7 @@ export const CFG = {
   emptyRoomMs: n("EMPTY_ROOM_MS", 10 * 60_000), // no connected players
   idleRoomMs: n("IDLE_ROOM_MS", 30 * 60_000), // no player actions
   minPublicPlayers: n("MIN_PUBLIC_PLAYERS", 3), // connected players needed to auto-start a public game
-  publicCountdownMs: n("PUBLIC_COUNTDOWN_MS", 20_000),
+  publicStartCountdownS: n("PUBLIC_START_COUNTDOWN_S", 5), // from reaching the minimum to the game starting
   publicPodiumMs: n("PUBLIC_PODIUM_MS", 10_000), // then back to the waiting lobby
 };
 

@@ -1,7 +1,7 @@
 "use client";
 import { animate, motion, type HTMLMotionProps } from "framer-motion";
 import confetti from "canvas-confetti";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export const spring = { type: "spring", stiffness: 380, damping: 18, mass: 0.8 } as const;
 
@@ -96,6 +96,46 @@ export function useVisualViewportHeight() {
       document.documentElement.style.removeProperty("--app-h");
     };
   }, []);
+}
+
+/** "Round 2/9" over "Cycle 1/3": the header's position in the game, in the lobby's wording. */
+export function RoundChip({ roundNo, totalRounds, cycleNo, cycles }: { roundNo: number; totalRounds: number; cycleNo: number; cycles: number }) {
+  return (
+    <span className="chip !flex-col !gap-0 whitespace-nowrap !rounded-2xl !bg-white !py-0 text-sm leading-tight">
+      <span>Round {roundNo}/{totalRounds}</span>
+      <span className="text-xs opacity-60">Cycle {cycleNo}/{cycles}</span>
+    </span>
+  );
+}
+
+/** Lives in the top-left of every in-room screen, far from the guess and clue controls. */
+export function LeaveButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="btn btn-sm btn-paper shrink-0 !px-2.5" style={{ boxShadow: "2px 2px 0 #000" }} onClick={onClick}>
+      ← Leave
+    </button>
+  );
+}
+
+export function LeaveConfirm({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    d?.showModal();
+    return () => d?.close();
+  }, []);
+  return (
+    <dialog ref={ref} onCancel={(e) => { e.preventDefault(); onStay(); }} aria-labelledby="leave-title"
+      className="card m-auto w-[min(90vw,22rem)] p-4 text-center text-black backdrop:bg-black/60">
+      <h2 id="leave-title" className="text-3xl">Leave game?</h2>
+      <p className="mb-4 mt-1 font-bold">Your score will be lost.</p>
+      {/* Stay comes first so it gets focus */}
+      <div className="flex gap-3">
+        <button type="button" className="btn btn-success flex-1" onClick={onStay}>Stay</button>
+        <button type="button" className="btn btn-danger flex-1" onClick={onLeave}>Leave game</button>
+      </div>
+    </dialog>
+  );
 }
 
 export function AdSlot({ size = "300×250", className = "" }: { size?: string; className?: string }) {

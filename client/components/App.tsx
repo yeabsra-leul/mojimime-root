@@ -6,7 +6,7 @@ import { Lobby } from "@/screens/Lobby";
 import { Choosing } from "@/screens/Choosing";
 import { Game } from "@/screens/Game";
 import { Final } from "@/screens/Final";
-import { fireConfetti } from "@/components/ui";
+import { LeaveConfirm, fireConfetti } from "@/components/ui";
 import { useCountdown, useRoom } from "@/lib/useRoom";
 
 export function App() {
@@ -19,6 +19,13 @@ export function App() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read invite code from URL once on mount
     if (c) setInvite(c.toUpperCase().slice(0, 4));
   }, []);
+
+  // leaving a game in progress costs your score, so ask first; elsewhere just go
+  const live = view?.phase === "choosing" || view?.phase === "round" || view?.phase === "roundEnd";
+  const [confirming, setConfirming] = useState(false);
+  if (confirming && !live) setConfirming(false); // the game ended while we were asking
+  const leave = () => { setConfirming(false); setInvite(""); r.leave(); };
+  const askLeave = () => (live ? setConfirming(true) : leave());
 
   const me = view?.players.find((p) => p.id === view.meId);
   const hasGuessed = !!me?.hasGuessed;
@@ -40,11 +47,13 @@ export function App() {
   switch (view.phase) {
     case "lobby":
       return <Lobby code={view.code} players={view.players} meId={view.meId} settings={view.settings} languages={view.languages}
-        isPublic={view.isPublic} minPlayers={view.minPlayers} startsIn={view.deadline ? secs : null}
-        onSettings={r.settings} onStart={r.start} onLeave={r.leave} />;
+        isPublic={view.isPublic} minPlayers={view.minPlayers} startCountdownSeconds={view.startCountdownSeconds}
+        // the cap hides a stale first tick that would otherwise read one second high
+        startsIn={view.deadline ? Math.min(secs, Math.ceil(view.startCountdownSeconds)) : null}
+        onSettings={r.settings} onStart={r.start} onLeave={askLeave} />;
     case "choosing":
       return <Choosing choices={view.choices} lang={view.settings.language} describer={describer} secondsLeft={secs} roundNo={view.roundNo}
-        totalRounds={view.totalRounds} onChoose={r.choose} />;
+        totalRounds={view.totalRounds} cycleNo={view.cycleNo} cycles={view.settings.cycles} onChoose={r.choose} onLeave={askLeave} />;
     // one Game instance covers the live round and the break after it, so the layout never switches
     case "round":
     case "roundEnd": {
@@ -55,21 +64,22 @@ export function App() {
         describerId={view.describerId ?? ""} phrase={view.phrase ?? undefined} masked={masked}
         lang={view.settings.language} wideGlyphs={view.languages.find((l) => l.id === view.settings.language)?.wideGlyphs}
         category={{ label: cat?.label ?? "", icon: cat?.icon ?? "" }} secondsLeft={secs} totalSeconds={view.totalSeconds}
-        roundNo={view.roundNo} totalRounds={view.totalRounds} clues={view.clues} chat={view.chat} closeIds={r.closeIds}
-        myPoints={view.myPoints} result={result} nextIn={secs} isHost={isHost} onSkip={r.nextRound}
+        roundNo={view.roundNo} totalRounds={view.totalRounds} cycleNo={view.cycleNo} cycles={view.settings.cycles} clues={view.clues} chat={view.chat} closeIds={r.closeIds}
+        myPoints={view.myPoints} result={result} nextIn={secs} isHost={isHost} onSkip={r.nextRound} onLeave={askLeave}
         onGuess={r.guess} onSendClue={r.clue} />;
     }
     case "final":
       return <Final players={view.players} meId={view.meId} isHost={isHost} nextGameIn={view.isPublic ? secs : null}
-        onAgain={r.again} onLeave={r.leave} />;
+        onAgain={r.again} onLeave={askLeave} />;
   }
   })();
 
   return (
     <>
       {body}
+      {confirming && live && <LeaveConfirm onStay={() => setConfirming(false)} onLeave={leave} />}
       {!r.connected && (
-        <div role="status" className="fixed inset-x-0 top-0 z-50 border-b-[3px] border-black bg-danger py-1.5 text-center font-display">
+        <div role="status" className="fixed inset-x-0 bottom-0 z-50 border-t-[3px] border-black bg-danger py-1.5 text-center font-display">
           📡 Connection lost — reconnecting…
         </div>
       )}

@@ -2,15 +2,15 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CATEGORIES, MAX_PLAYERS, type Category, type LanguageInfo, type PlayerPublic, type Settings } from "@shared/types";
-import { AdSlot, Avatar, Card, Segmented, spring } from "@/components/ui";
+import { AdSlot, Avatar, Card, LeaveButton, Segmented, spring } from "@/components/ui";
 import { Wordmark } from "@/components/Logo";
 
 export function Lobby({
-  code, players, meId, settings, languages, isPublic, minPlayers, startsIn, onSettings, onStart, onLeave,
+  code, players, meId, settings, languages, isPublic, minPlayers, startsIn, startCountdownSeconds, onSettings, onStart, onLeave,
 }: {
   code: string; players: PlayerPublic[]; meId: string; settings: Settings; languages: LanguageInfo[];
   /** Public lobby: no host or settings; it starts by itself, `startsIn` seconds from now once counting. */
-  isPublic: boolean; minPlayers: number; startsIn: number | null;
+  isPublic: boolean; minPlayers: number; startsIn: number | null; startCountdownSeconds: number;
   onSettings: (s: Settings) => void; onStart: () => void; onLeave: () => void;
 }) {
   const me = players.find((p) => p.id === meId);
@@ -33,8 +33,8 @@ export function Lobby({
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 pb-16 pt-5">
       <header className="flex items-center justify-between gap-2">
+        <LeaveButton onClick={onLeave} />
         <Wordmark size={30} />
-        <button className="btn btn-sm btn-paper" onClick={onLeave}>← Leave</button>
       </header>
 
       <Card tilt={-0.8} className="flex flex-col items-center gap-3 p-4 sm:flex-row sm:justify-between">
@@ -134,7 +134,10 @@ export function Lobby({
           <div className="card p-3 text-center text-lg font-bold" role="status">
             {startsIn !== null
               ? <>🚀 Starting in <span className="font-display text-2xl tabular-nums">{startsIn}</span></>
-              : <>⏳ Waiting for players ({online}/{minPlayers})</>}
+              : <>
+                  ⏳ Waiting for players ({online}/{minPlayers})
+                  <span className="block text-sm opacity-60">The game starts {startCountdownSeconds}s after {minPlayers} are here</span>
+                </>}
           </div>
         ) : isHost ? (
           <button className="btn btn-success w-full !text-2xl" disabled={!enough} onClick={onStart}>

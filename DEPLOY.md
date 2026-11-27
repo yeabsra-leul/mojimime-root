@@ -22,13 +22,13 @@ Two pieces, deployed separately:
 | `PORT` | no | Injected by the platform (Render: `10000`). Default `4000`. |
 | `ENABLED_LANGUAGES` | no | Phrase languages hosts may pick. Default `en` (no selector). See README before adding others. |
 | `MIN_PUBLIC_PLAYERS` | no | Connected players needed to auto-start a public game. Default `3`, range 2-10. |
+| `PUBLIC_START_COUNTDOWN_S` | no | Seconds from reaching that number to the game starting. Default `5`. |
 | `LOG_LEVEL` | no | `info` (default) or `debug` (logs each connection's detected IP). |
 | `NODE_ENV` | set by the Dockerfile | `production` |
 
 Optional tuning (defaults are the production values): `CREATES_PER_MIN=5`, `JOINS_PER_MIN=20`,
 `FAILED_JOINS_MAX=10`, `FAILED_JOINS_WINDOW_MS=600000`, `GRACE_MS=10000`, `LOBBY_GRACE_MS=180000`,
-`EMPTY_ROOM_MS=600000`, `IDLE_ROOM_MS=1800000`, `MATCHES_PER_MIN=10`, `PUBLIC_COUNTDOWN_MS=20000`,
-`PUBLIC_PODIUM_MS=10000`.
+`EMPTY_ROOM_MS=600000`, `IDLE_ROOM_MS=1800000`, `MATCHES_PER_MIN=10`, `PUBLIC_PODIUM_MS=10000`.
 
 **Client** (`client/.env.example`)
 

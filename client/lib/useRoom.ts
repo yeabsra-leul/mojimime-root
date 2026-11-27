@@ -23,6 +23,8 @@ export function serverUrl(): string | null {
 
 export function useRoom() {
   const sock = useRef<S | null>(null);
+  const seat = useRef<Session | null>(null); // this tab's own seat (storage is shared between tabs)
+  const leftSeats = useRef(new Set<string>()); // player ids we walked away from
   const [view, setView] = useState<RoomView | null>(null);
   const [closeIds, setCloseIds] = useState<ReadonlySet<string>>(new Set()); // my guesses the server called close
   const [connected, setConnected] = useState(false);
@@ -52,6 +54,7 @@ export function useRoom() {
       // refresh / reconnect: reclaim our seat with the secret token
       const sess = load();
       if (sess) {
+        seat.current = sess;
         s.emit("room:join", { code: sess.code, token: sess.token, name: "", avatar: "" }, (r) => {
           if (!r.ok) {
             save(null); setView(null);
@@ -62,13 +65,14 @@ export function useRoom() {
     });
     s.on("disconnect", () => setConnected(false));
     s.on("room:state", (v) => {
+      if (leftSeats.current.has(v.meId)) return; // an update that was already on its way when we left
       setSkew(v.serverNow - Date.now());
       setView(v);
     });
     s.on("public:online", setOnline);
     s.on("guess:close", ({ messageId }) => setCloseIds((ids) => new Set(ids).add(messageId)));
     s.on("server:restarting", (m) => showToast(m, 8000));
-    s.on("room:closed", (reason) => { save(null); setView(null); setError(reason); });
+    s.on("room:closed", (reason) => { seat.current = null; save(null); setView(null); setError(reason); });
 
     // Mobile browsers freeze background tabs and socket.io's retry backoff keeps growing.
     // The moment the tab is visible (or the network returns) reconnect right away; the
@@ -93,7 +97,8 @@ export function useRoom() {
     setBusy(false);
     if (!r.ok) return setError(r.error);
     setError(null);
-    save({ code: r.code, token: r.token });
+    seat.current = { code: r.code, token: r.token };
+    save(seat.current);
   }, []);
 
   const create = (name: string, avatar: string) => {
@@ -108,7 +113,18 @@ export function useRoom() {
     setBusy(true); setError(null);
     sock.current?.emit("room:join", { code, name, avatar }, (r) => enter(r));
   };
-  const leave = () => { sock.current?.emit("room:leave"); save(null); setView(null); };
+  /** Give up the seat for good and forget it, so neither a reconnect nor a refresh brings us back. */
+  const leave = () => {
+    const mine = seat.current;
+    if (view) leftSeats.current.add(view.meId);
+    sock.current?.emit("room:leave", mine ?? undefined); // socket.io queues this if we're offline
+    if (!mine || load()?.token === mine.token) save(null);
+    seat.current = null;
+    setView(null); setError(null); setBusy(false); setCloseIds(new Set()); setToast(null);
+    const url = new URL(location.href);
+    url.searchParams.delete("room");
+    history.replaceState(null, "", url);
+  };
 
   return {
     view, closeIds, connected, online, busy, error, skew, toast, play, create, join, leave,
