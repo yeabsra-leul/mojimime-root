@@ -25,6 +25,8 @@ export interface RoomView {
   isPublic: boolean;
   /** Connected players needed to start. */
   minPlayers: number;
+  /** Public rooms: length of the auto-start countdown. */
+  startCountdownSeconds: number;
   roundNo: number;
   totalRounds: number;
   /** Which cycle this round is in (a cycle is everyone describing once), out of settings.cycles. */

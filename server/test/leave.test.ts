@@ -16,7 +16,7 @@ before(async () => {
     cwd: fileURLToPath(new URL("..", import.meta.url)),
     // a long grace period, so anything that happens at once can't be the disconnect timer
     env: { ...process.env, PORT: String(PORT), NODE_ENV: "test", GRACE_MS: "30000", LOBBY_GRACE_MS: "30000",
-      PUBLIC_COUNTDOWN_MS: "500", CREATES_PER_MIN: "1000", JOINS_PER_MIN: "1000", MATCHES_PER_MIN: "1000", FAILED_JOINS_MAX: "1000" },
+      PUBLIC_START_COUNTDOWN_S: "0.5", CREATES_PER_MIN: "1000", JOINS_PER_MIN: "1000", MATCHES_PER_MIN: "1000", FAILED_JOINS_MAX: "1000" },
   });
   await new Promise<void>((resolve, reject) => {
     server.on("exit", (code) => reject(new Error(`server exited with ${code}`)));

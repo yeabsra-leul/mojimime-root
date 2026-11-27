@@ -47,7 +47,9 @@ export function App() {
   switch (view.phase) {
     case "lobby":
       return <Lobby code={view.code} players={view.players} meId={view.meId} settings={view.settings} languages={view.languages}
-        isPublic={view.isPublic} minPlayers={view.minPlayers} startsIn={view.deadline ? secs : null}
+        isPublic={view.isPublic} minPlayers={view.minPlayers} startCountdownSeconds={view.startCountdownSeconds}
+        // the cap hides a stale first tick that would otherwise read one second high
+        startsIn={view.deadline ? Math.min(secs, Math.ceil(view.startCountdownSeconds)) : null}
         onSettings={r.settings} onStart={r.start} onLeave={askLeave} />;
     case "choosing":
       return <Choosing choices={view.choices} lang={view.settings.language} describer={describer} secondsLeft={secs} roundNo={view.roundNo}

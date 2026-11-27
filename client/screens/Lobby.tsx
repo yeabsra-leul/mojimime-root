@@ -6,11 +6,11 @@ import { AdSlot, Avatar, Card, LeaveButton, Segmented, spring } from "@/componen
 import { Wordmark } from "@/components/Logo";
 
 export function Lobby({
-  code, players, meId, settings, languages, isPublic, minPlayers, startsIn, onSettings, onStart, onLeave,
+  code, players, meId, settings, languages, isPublic, minPlayers, startsIn, startCountdownSeconds, onSettings, onStart, onLeave,
 }: {
   code: string; players: PlayerPublic[]; meId: string; settings: Settings; languages: LanguageInfo[];
   /** Public lobby: no host or settings; it starts by itself, `startsIn` seconds from now once counting. */
-  isPublic: boolean; minPlayers: number; startsIn: number | null;
+  isPublic: boolean; minPlayers: number; startsIn: number | null; startCountdownSeconds: number;
   onSettings: (s: Settings) => void; onStart: () => void; onLeave: () => void;
 }) {
   const me = players.find((p) => p.id === meId);
@@ -134,7 +134,10 @@ export function Lobby({
           <div className="card p-3 text-center text-lg font-bold" role="status">
             {startsIn !== null
               ? <>🚀 Starting in <span className="font-display text-2xl tabular-nums">{startsIn}</span></>
-              : <>⏳ Waiting for players ({online}/{minPlayers})</>}
+              : <>
+                  ⏳ Waiting for players ({online}/{minPlayers})
+                  <span className="block text-sm opacity-60">The game starts {startCountdownSeconds}s after {minPlayers} are here</span>
+                </>}
           </div>
         ) : isHost ? (
           <button className="btn btn-success w-full !text-2xl" disabled={!enough} onClick={onStart}>

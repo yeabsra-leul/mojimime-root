@@ -74,7 +74,7 @@ export function Demo() {
     <>
       {screen === "home" && <Home online={12} onPlay={() => setScreen("lobby")} onCreate={() => setScreen("lobby")} onJoin={() => setScreen("lobby-guest")} />}
       {(screen === "lobby" || screen === "lobby-guest") && (
-        <Lobby code="K7QP" players={players} meId={ME} settings={settings} languages={[{ id: "en", label: "English" }]} isPublic={false} minPlayers={2} startsIn={null} onSettings={setSettings}
+        <Lobby code="K7QP" players={players} meId={ME} settings={settings} languages={[{ id: "en", label: "English" }]} isPublic={false} minPlayers={2} startsIn={null} startCountdownSeconds={5} onSettings={setSettings}
           onStart={() => setScreen("guesser")} onLeave={() => setScreen("home")} />
       )}
       {(inGame || onBreak) && (

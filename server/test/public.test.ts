@@ -1,5 +1,5 @@
 // Matchmaking and public games end to end, with real sockets and shortened real timers.
-// Starts its own servers on ports 4050 and 4051: npm run test:public
+// Starts its own servers on ports 4050 to 4052: npm run test:public
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { after, afterEach, before, describe, test } from "node:test";
@@ -55,7 +55,7 @@ describe("public games", () => {
 
   before(async () => {
     server = await startServer(PORT, {
-      PUBLIC_COUNTDOWN_MS: String(COUNTDOWN), PUBLIC_PODIUM_MS: String(PODIUM), GRACE_MS: String(GRACE),
+      PUBLIC_START_COUNTDOWN_S: String(COUNTDOWN / 1000), PUBLIC_PODIUM_MS: String(PODIUM), GRACE_MS: String(GRACE),
       CHOOSING_MS: "4000", ROUND_END_MS: "400", MATCHES_PER_MIN: "1000", CREATES_PER_MIN: "1000", JOINS_PER_MIN: "1000",
     });
   });
@@ -159,6 +159,37 @@ describe("public games", () => {
     await until("restarted", () => !!a.view.deadline);
     assert.ok(a.view.deadline > first + COUNTDOWN, "a fresh countdown, not the old one");
     await until("starts", () => a.view.phase === "choosing");
+  });
+
+  test("the countdown length is the configured one, and a join during it doesn't reset it", async () => {
+    const three = [player(), player(), player()];
+    for (const c of three) await c.play();
+    await until("countdown", () => !!three[0].view.deadline);
+    const { deadline, serverNow, startCountdownSeconds } = three[0].view;
+    assert.equal(startCountdownSeconds, COUNTDOWN / 1000);
+    assert.ok(Math.abs(deadline - serverNow - COUNTDOWN) < 300, `${deadline - serverNow}ms left`);
+
+    await wait(COUNTDOWN / 2);
+    const fourth = player();
+    await fourth.play("Dee");
+    await until("fourth seen", () => three[0].view.players.length === 4);
+    assert.equal(fourth.view.phase, "lobby");
+    assert.equal(three[0].view.deadline, deadline, "same deadline");
+
+    await until("start", () => fourth.view.phase === "choosing", COUNTDOWN);
+    assert.ok(Date.now() >= deadline - 100 && Date.now() < deadline + 700, "starts on the original deadline");
+    assert.equal(fourth.view.totalRounds, 12, "in the first cycle: 4 players x 3 cycles");
+  });
+
+  test("leaving below the minimum cancels the countdown", async () => {
+    const three = [player(), player(), player()];
+    for (const c of three) await c.play();
+    await until("countdown", () => !!three[0].view.deadline);
+    three[2].socket.emit("room:leave");
+    await until("cancelled", () => three[0].view.deadline === null);
+    await wait(COUNTDOWN + 400);
+    assert.equal(three[0].view.phase, "lobby");
+    assert.equal(three[0].view.players.length, 2);
   });
 
   test("late join mid-round: guesser with 0 points now, describer from the next cycle; phrase stays secret", async () => {
@@ -289,5 +320,24 @@ describe("matchmaking limits", () => {
     open.forEach((c) => c.socket.disconnect());
     await wait(1600);
     assert.equal((await health()).rooms, 0);
+  });
+});
+
+describe("countdown setting", () => {
+  test("defaults to 5 seconds", async (t) => {
+    const server = await startServer(4052, {});
+    const people = [client(4052), client(4052), client(4052)];
+    t.after(() => { people.forEach((c) => c.socket.disconnect()); server.kill(); });
+    for (const c of people) await c.play();
+    await until("countdown", () => !!people[0].view?.deadline);
+    assert.equal(people[0].view.startCountdownSeconds, 5);
+    assert.ok(Math.abs(people[0].view.deadline - people[0].view.serverNow - 5000) < 300);
+    const began = Date.now();
+    await until("start", () => people[0].view.phase === "choosing", 7000);
+    assert.ok(Date.now() - began > 4500 && Date.now() - began < 5800);
+  });
+
+  test("a bad value stops the server", async () => {
+    await assert.rejects(startServer(4052, { PUBLIC_START_COUNTDOWN_S: "soon" }), /server exited with 1/);
   });
 });

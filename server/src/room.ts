@@ -173,7 +173,7 @@ export class Room {
     if (!this.isPublic || this.phase !== "lobby") return false;
     const enough = this.connectedCount >= CFG.minPublicPlayers;
     if (enough === (this.deadline !== null)) return false;
-    this.deadline = enough ? now + CFG.publicCountdownMs : null;
+    this.deadline = enough ? now + CFG.publicStartCountdownS * 1000 : null;
     return true;
   }
 
@@ -461,6 +461,7 @@ export class Room {
       players: [...this.players.values()].map(({ token: _t, socketId: _s, ...pub }) => ({ ...pub, isHost: pub.id === this.hostId })),
       settings: this.settings, languages: LANGUAGE_LIST,
       isPublic: this.isPublic, minPlayers: this.isPublic ? CFG.minPublicPlayers : MIN_PLAYERS,
+      startCountdownSeconds: CFG.publicStartCountdownS,
       roundNo: Math.min(this.roundIdx + 1, this.isPublic ? this.publicTotalRounds() : this.totalRounds),
       totalRounds: this.isPublic ? (this.phase === "lobby" ? 0 : this.publicTotalRounds()) : this.totalRounds,
       // a cycle is everyone describing once; a round is one describer's turn

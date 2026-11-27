@@ -26,6 +26,11 @@ if (!Number.isInteger(minPublicPlayers) || minPublicPlayers < 2 || minPublicPlay
   process.exit(1);
 }
 
+if (!(CFG.publicStartCountdownS > 0 && Number.isFinite(CFG.publicStartCountdownS))) {
+  console.error("Refusing to start: PUBLIC_START_COUNTDOWN_S must be a number of seconds above 0.");
+  process.exit(1);
+}
+
 let shuttingDown = false;
 const rooms = new Map<string, Room>();
 
