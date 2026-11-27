@@ -34,6 +34,18 @@ private room's host can pick 1-3), and the game header shows both, e.g. "Round 2
 Every in-room screen has a **Leave** button (top left). During a game it asks first, because the score is lost.
 Leaving removes the player at once and forgets the saved rejoin token (`npm run test:leave`, port 4060).
 
+## Banned emojis
+The describer can't use an emoji that is the answer by itself: one whose official name (Unicode label, or CLDR /
+emojibase shortcode) is the **whole** phrase, ignoring case, a leading article, punctuation and simple plurals.
+Flags go by country name. "Pizza" bans 🍕 and "Ethiopia" bans 🇪🇹, in any clue, even beside other emojis. Matching
+one word of a phrase is fine: "The Lion King" bans nothing. The server rejects such clues; only the describer is
+told which emojis are blocked.
+
+- `cd server && npm run report:bans` lists every phrase that bans something. Run it after editing phrases.
+- `server/src/ban-overrides.ts` adds near-misses (🐱 for "Cat") or removes unfair bans.
+- Names are English, so Amharic phrases (and most Afaan Oromo ones) ban nothing unless added there by hand.
+- `npm run test:bans` (port 4070) covers this.
+
 ## Phrase languages
 
 > **Before launch: the non-English phrase lists need review by a native speaker.**
@@ -64,6 +76,7 @@ cover also needs a fallback font in `client/app/layout.tsx`. UI text stays Engli
 ## Emoji data
 `client/lib/emoji-data.json` is generated from `emojibase-data` (Emoji 15.0 and older, no skin-tone variants).
 After upgrading the package or editing `client/scripts/build-emoji-data.mjs`, run `cd client && npm run build:emoji`.
+It also writes `server/src/emoji-names.json`, which the banned-emoji rule uses.
 
 ## Deploying
 See [DEPLOY.md](DEPLOY.md) (Render + Vercel, Fly.io notes, all env vars).

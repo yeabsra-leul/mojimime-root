@@ -37,6 +37,8 @@ export interface RoomView {
   masked: MaskedChar[][] | null;
   /** ONLY set for the describer. Guessers never get this during a round. */
   phrase: string | null;
+  /** ONLY set for the describer during the round: emojis they may not use. It gives the phrase away. */
+  banned: string[] | null;
   /** ONLY set for the describer while choosing. */
   choices: PhraseChoice[] | null;
   clues: Clue[];

@@ -61,7 +61,7 @@ export function App() {
       const cat = CATEGORIES.find((c) => c.id === (result?.category ?? view.category));
       const masked = result ? maskPhrase(result.phrase, [...result.phrase].map((_, k) => k)) : view.masked ?? [];
       return <Game role={view.meId === view.describerId ? "describer" : "guesser"} players={view.players} meId={view.meId}
-        describerId={view.describerId ?? ""} phrase={view.phrase ?? undefined} masked={masked}
+        describerId={view.describerId ?? ""} phrase={view.phrase ?? undefined} banned={view.banned ?? undefined} masked={masked}
         lang={view.settings.language} wideGlyphs={view.languages.find((l) => l.id === view.settings.language)?.wideGlyphs}
         category={{ label: cat?.label ?? "", icon: cat?.icon ?? "" }} secondsLeft={secs} totalSeconds={view.totalSeconds}
         roundNo={view.roundNo} totalRounds={view.totalRounds} cycleNo={view.cycleNo} cycles={view.settings.cycles} clues={view.clues} chat={view.chat} closeIds={r.closeIds}
