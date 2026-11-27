@@ -1,0 +1,35 @@
+{
+  "name": "mojimime-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "check:phrases": "tsx src/phrases.check.ts",
+    "check:match": "tsx src/match.check.ts",
+    "test:full": "node test/full.mjs   # needs server on :4000, ~75s real timers",
+    "test:disconnect": "node test/disc.mjs   # server on :4001 with GRACE_MS=1500 LOBBY_GRACE_MS=1500 EMPTY_ROOM_MS=3000 (+ high create/join limits)",
+    "test:idle": "node test/idle.mjs   # needs server on :4002 with GRACE_MS=1500 IDLE_ROOM_MS=3000",
+    "test:six": "node test/six.mjs   # server on :4000, default timers, ~65s",
+    "test:lobby60": "node test/lobby60.mjs   # server on :4000, default timers, ~65s",
+    "test:lobby-short": "node test/lobby-grace-short.mjs   # server on :4001 (LOBBY_GRACE_MS=1500 EMPTY_ROOM_MS=3000)",
+    "test:ratelimit": "node test/ratelimit.mjs   # server on :4003, default limits",
+    "test:ratelimit-proxy": "node test/ratelimit-proxy.mjs   # server on :4004, TRUST_PROXY_HOPS=1",
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node20 --format=esm --packages=external --sourcemap --outfile=dist/index.js",
+    "start:dev": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

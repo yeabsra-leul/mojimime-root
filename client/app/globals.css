@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #4f7cff;
+  --paper: #fff8e7;
+  --primary: #ffd23f;
+  --success: #5be37d;
+  --danger: #ff5c5c;
+  --accent: #ff8fd8;
+  --ink: #000;
+  --app-h: 100dvh;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-paper: var(--paper);
+  --color-primary: var(--primary);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-accent: var(--accent);
+  --font-display: var(--font-lilita), "Lilita One", system-ui, sans-serif;
+  --font-body: var(--font-fredoka), "Fredoka", system-ui, sans-serif;
+  --shadow-hard: 4px 4px 0 #000;
+  --shadow-hard-sm: 2px 2px 0 #000;
+  --radius-card: 16px;
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: var(--bg);
+  color: #000;
+  font-family: var(--font-body);
+  font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* subtle repeating doodle pattern */
+body {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' fill='none' stroke='%23ffffff' stroke-opacity='.16' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M20 24l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/><circle cx='112' cy='28' r='9'/><path d='M70 70q8-12 16 0t16 0t16 0'/><path d='M22 112l12 12m0-12l-12 12'/><path d='M120 120a10 10 0 1 1-4-14'/><path d='M76 20v14m-7-7h14'/><path d='M60 128q10-10 20 0'/></svg>");
+  background-size: 160px 160px;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+@layer components {
+  .card {
+    background: var(--paper);
+    border: 3px solid #000;
+    border-radius: 16px;
+    box-shadow: 4px 4px 0 #000;
+  }
+
+  .btn {
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    line-height: 1;
+    padding: 0.8rem 1.25rem;
+    min-height: 48px;
+    background: var(--primary);
+    color: #000;
+    border: 3px solid #000;
+    border-radius: 16px;
+    box-shadow: 4px 4px 0 #000;
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+    transition: transform 90ms ease-out, box-shadow 90ms ease-out, filter 120ms;
+  }
+  .btn:hover { filter: brightness(1.05); }
+  .btn:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0 #000;
+  }
+  /* disabled = flat grey, no shadow; enabled colored buttons read as clearly "live" */
+  .btn:disabled,
+  .btn.btn-success:disabled, .btn.btn-accent:disabled, .btn.btn-danger:disabled {
+    background: #d9d9d9; color: rgba(0, 0, 0, 0.38); border-color: rgba(0, 0, 0, 0.35);
+    box-shadow: none; cursor: not-allowed; filter: none;
+  }
+  .btn-success { background: var(--success); }
+  .btn-danger { background: var(--danger); }
+  .btn-accent { background: var(--accent); }
+  .btn-paper { background: var(--paper); }
+  .btn-sm { font-size: 1rem; padding: 0.5rem 0.9rem; min-height: 40px; box-shadow: 3px 3px 0 #000; }
+
+  .field {
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 1rem; /* >=16px stops iOS zoom on focus */
+    width: 100%;
+    min-height: 48px;
+    padding: 0.6rem 0.9rem;
+    background: #fff;
+    border: 3px solid #000;
+    border-radius: 16px;
+    box-shadow: 3px 3px 0 #000;
+    outline: none;
+  }
+  .field:focus { box-shadow: 3px 3px 0 #000, 0 0 0 4px var(--primary); }
+  .field::placeholder { color: #00000066; }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: .35rem;
+    border: 3px solid #000; border-radius: 999px;
+    padding: .2rem .75rem; font-weight: 700; background: #fff;
+    box-shadow: 2px 2px 0 #000;
+  }
+}
+
+/* custom scrollbars: chunky */
+.scroll-chunky { scrollbar-width: thin; scrollbar-color: #000 transparent; }
+.scroll-chunky::-webkit-scrollbar { width: 10px; height: 10px; }
+.scroll-chunky::-webkit-scrollbar-thumb { background: #000; border-radius: 10px; border: 2px solid var(--paper); }
+
+.emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; line-height: 1; }
+
+.logo-letter {
+  display: inline-block;
+  -webkit-text-stroke: 3px #000;
+  paint-order: stroke fill;
+  text-shadow: 3px 3px 0 #000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

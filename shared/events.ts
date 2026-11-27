@@ -1,0 +1,62 @@
+import type { Category, ChatMessage, Clue, MaskedChar, Phase, PlayerPublic, RoundResult, Settings } from "./types";
+
+export const SESSION_LIMITS = {
+  nameMax: 16,
+  guessMax: 60,
+  clueEmojisMax: 8,
+  cluesPerRound: 30,
+} as const;
+
+export interface PhraseChoice {
+  phrase: string;
+  category: Category;
+}
+
+/** Everything a single client is allowed to know. Built per-recipient by the server. */
+export interface RoomView {
+  code: string;
+  phase: Phase;
+  meId: string;
+  players: PlayerPublic[];
+  settings: Settings;
+  roundNo: number;
+  totalRounds: number;
+  describerId: string | null;
+  category: Category | null;
+  /** Blanked phrase (describer receives it fully revealed). */
+  masked: MaskedChar[][] | null;
+  /** ONLY set for the describer. Guessers never get this during a round. */
+  phrase: string | null;
+  /** ONLY set for the describer while choosing. */
+  choices: PhraseChoice[] | null;
+  clues: Clue[];
+  chat: ChatMessage[];
+  totalSeconds: number;
+  /** Epoch ms deadline for the current phase (choosing / round / roundEnd). */
+  deadline: number | null;
+  /** Server clock at send time, so clients can correct for skew. */
+  serverNow: number;
+  result: RoundResult | null;
+}
+
+export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+export interface ClientToServerEvents {
+  "room:create": (p: { name: string; avatar: string }, cb: (r: Ack<{ token: string; code: string }>) => void) => void;
+  "room:join": (p: { code: string; name: string; avatar: string; token?: string }, cb: (r: Ack<{ token: string; code: string }>) => void) => void;
+  "room:leave": () => void;
+  "room:settings": (s: Settings) => void;
+  "game:start": () => void;
+  "game:again": () => void;
+  "phrase:choose": (index: number) => void;
+  "clue:send": (emojis: string, cb?: (r: Ack) => void) => void;
+  "guess:send": (text: string) => void;
+  "round:next": () => void;
+}
+
+export interface ServerToClientEvents {
+  "room:state": (v: RoomView) => void;
+  "room:closed": (reason: string) => void;
+  /** Server received SIGTERM and will exit in about a second. In-memory rooms will be lost. */
+  "server:restarting": (message: string) => void;
+}
