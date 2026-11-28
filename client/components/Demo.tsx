@@ -59,9 +59,12 @@ export function Demo() {
   const revealed = mockRevealOrder.slice(0, (secs <= 30 ? 1 : 0) + (secs <= 15 ? 1 : 0));
   const masked = maskPhrase(mockPhrase, revealed);
 
+  const solved = inGame && screen === "guesser" && !!me.find((p) => p.id === ME)?.hasGuessed;
+
   const onGuess = (text: string) => {
     const id = `g${Date.now()}`;
-    if (text.toLowerCase().replace(/^the /, "") === mockPhrase.toLowerCase().replace(/^the /, "")) {
+    if (solved) setChat((c) => [...c, { id, kind: "guess", playerId: ME, text, guessedOnly: true }]);
+    else if (text.toLowerCase().replace(/^the /, "") === mockPhrase.toLowerCase().replace(/^the /, "")) {
       fireConfetti();
       setMe((ps) => ps.map((p) => (p.id === ME ? { ...p, hasGuessed: true, score: p.score + 200 } : p)));
       setChat((c) => [...c, { id, kind: "system", text: "You guessed the phrase! 🎉" }]);
@@ -79,8 +82,8 @@ export function Demo() {
       )}
       {(inGame || onBreak) && (
         <Game role={guessRole} players={players.map((p) => (screen === "describer" ? { ...p, hasGuessed: p.id === "pixel" || p.id === "luna" } : p))}
-          meId={ME} describerId={screen === "describer" ? ME : "mia"} phrase={screen === "describer" ? mockPhrase : undefined}
-          masked={screen === "describer" ? maskPhrase(mockPhrase, [...mockPhrase].map((_, i) => i)) : masked} lang="en"
+          meId={ME} describerId={screen === "describer" ? ME : "mia"} phrase={screen === "describer" || solved ? mockPhrase : undefined}
+          masked={screen === "describer" || solved ? maskPhrase(mockPhrase, [...mockPhrase].map((_, i) => i)) : masked} lang="en"
           category={mockCategory} secondsLeft={secs} totalSeconds={TOTAL} roundNo={3} totalRounds={12} cycleNo={1} cycles={3}
           clues={clues} chat={chat} closeIds={new Set<string>()} onGuess={onGuess} onSendClue={onSendClue}
           myPoints={me.find((p) => p.id === ME)?.hasGuessed ? 200 : null} result={onBreak ? mockRound : null}

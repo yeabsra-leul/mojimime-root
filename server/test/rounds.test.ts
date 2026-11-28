@@ -25,7 +25,8 @@ test("a correct guess gives that player their points, mid-round", () => {
   assert.equal(mine.myPoints, bob.score);
   assert.equal(room.viewFor(cy.id).myPoints, null);
   assert.equal(room.viewFor(host.id).myPoints, null);
-  assert.equal(mine.phrase, null, "guesser still never gets the phrase mid-round");
+  assert.equal(mine.phrase, phrase, "a correct guesser gets the phrase");
+  assert.equal(room.viewFor(cy.id).phrase, null);
 });
 
 test("the break keeps chat and clues and carries the result and a server deadline", () => {

@@ -228,11 +228,12 @@ describe("public games", () => {
       assert.ok(cycle.includes(late.view.meId), "describes from the next cycle on");
     }
 
-    // every payload any player got while not describing, over the whole game
+    // every payload any player got while not describing and not yet right, over the whole game
     let checked = 0;
     for (const c of all) {
       for (const v of c.views) {
         if ((v.phase !== "choosing" && v.phase !== "round") || v.meId === v.describerId) continue;
+        if (v.phase === "round" && v.players.find((p: any) => p.id === v.meId).hasGuessed) continue; // they're told
         checked++;
         assert.equal(v.phrase, null);
         assert.equal(v.choices, null);

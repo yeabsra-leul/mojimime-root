@@ -33,9 +33,9 @@ export interface RoomView {
   cycleNo: number;
   describerId: string | null;
   category: Category | null;
-  /** Blanked phrase (describer receives it fully revealed). */
+  /** Blanked phrase (fully revealed for whoever receives `phrase`). */
   masked: MaskedChar[][] | null;
-  /** ONLY set for the describer. Guessers never get this during a round. */
+  /** During a round, ONLY set for the describer and players who have guessed it. */
   phrase: string | null;
   /** ONLY set for the describer during the round: emojis they may not use. It gives the phrase away. */
   banned: string[] | null;
