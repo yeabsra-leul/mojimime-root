@@ -34,6 +34,12 @@ private room's host can pick 1-3), and the game header shows both, e.g. "Round 2
 Every in-room screen has a **Leave** button (top left). During a game it asks first, because the score is lost.
 Leaving removes the player at once and forgets the saved rejoin token (`npm run test:leave`, port 4060).
 
+## After a correct guess
+That player's view (and only theirs and the describer's) carries the phrase, and the header shows it in green.
+Their chat goes only to the describer and players who had already guessed; it is never judged as a guess, and the
+usual rate limit applies. Guessers still working on it see blanks plus a word count (space-separated groups).
+`npm run test:solved` (port 4080) covers this.
+
 ## Banned emojis
 The describer can't use an emoji that is the answer by itself: one whose official name (Unicode label, or CLDR /
 emojibase shortcode) is the **whole** phrase, ignoring case, a leading article, punctuation and simple plurals.

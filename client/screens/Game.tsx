@@ -13,7 +13,7 @@ export interface GameProps {
   players: PlayerPublic[];
   meId: string;
   describerId: string;
-  /** Only passed to the describer. Guessers never receive this. */
+  /** The describer, or a guesser who has got it. Others never receive this. */
   phrase?: string;
   /** Describer only: emojis blocked for this phrase. */
   banned?: string[];
@@ -64,12 +64,12 @@ export function Game(p: GameProps) {
             last={p.roundNo >= p.totalRounds} isHost={p.isHost} onSkip={p.onSkip} />} />
         {describing && !over
           ? <ComposePane chat={p.chat} players={p.players} banned={p.banned} onSend={p.onSendClue} />
-          : <div className="lg:hidden"><ChatPanel {...p} canGuess={!over && !me.hasGuessed} compact /></div>}
+          : <div className="lg:hidden"><ChatPanel {...p} guessed={me.hasGuessed} compact /></div>}
       </div>
 
       <aside className="hidden w-[340px] shrink-0 flex-col gap-3 lg:flex">
         <ScorePanel players={p.players} describerId={p.describerId} meId={p.meId} deltas={deltas} />
-        <ChatPanel {...p} canGuess={!over && !describing && !me.hasGuessed} className="min-h-0 flex-1" />
+        <ChatPanel {...p} guessed={me.hasGuessed} className="min-h-0 flex-1" />
       </aside>
     </div>
   );
@@ -82,6 +82,7 @@ function Header({ role, phrase, masked, lang, wideGlyphs, category, players, des
   const low = !over && secondsLeft <= 15;
   const pct = Math.max(0, Math.min(1, secondsLeft / totalSeconds));
   const mine = role === "describer";
+  const solved = !mine && !over && !!phrase;
   // long words get narrower slots so they still fit a phone
   const dense = Math.max(0, ...masked.map((w) => w.length)) > (wideGlyphs ? 8 : 10);
   const slot = wideGlyphs
@@ -110,19 +111,23 @@ function Header({ role, phrase, masked, lang, wideGlyphs, category, players, des
           </span>
         )}
       </div>
-      <div lang={lang} className={`flex-wrap justify-center gap-x-6 gap-y-2 ${over ? "hidden lg:flex" : "flex"}`} aria-label={over ? result.phrase : mine ? phrase : "Hidden phrase"}>
+      <div lang={lang} className={`flex-wrap justify-center gap-x-6 gap-y-2 ${over ? "hidden lg:flex" : "flex"}`} aria-label={over ? result.phrase : phrase ?? "Hidden phrase"}>
         {masked.map((w, wi) => (
           <div key={wi} className={`flex max-w-full ${dense ? "gap-[3px]" : "gap-[5px]"} sm:gap-[7px]`}>
             {w.map((c, ci) => (
               <motion.span
                 key={`${ci}-${c.hidden}`} initial={c.hidden ? false : { y: -16, scale: 1.6 }} animate={{ y: 0, scale: 1 }} transition={spring}
-                className={`flex h-11 min-w-0 items-end justify-center border-b-[5px] border-black font-display leading-[1.05] sm:h-14 ${slot}`}
+                className={`flex h-11 min-w-0 items-end justify-center border-b-[5px] border-black font-display leading-[1.05] sm:h-14 ${solved ? "rounded-t-lg bg-success" : ""} ${slot}`}
               >
                 {c.hidden ? "" : c.ch}
               </motion.span>
             ))}
           </div>
         ))}
+        {/* counted from the slot groups themselves, so the two always agree */}
+        {!mine && !over && masked.length > 0 && (
+          <span lang="en" className="chip self-center whitespace-nowrap !py-0 text-xs">{masked.length} {masked.length === 1 ? "word" : "words"}</span>
+        )}
       </div>
       {!over && (
         <div className="absolute inset-x-0 bottom-0 h-[7px] border-t-[3px] border-black bg-white">
@@ -337,12 +342,17 @@ function AdPanel() {
 }
 
 /* ---------- chat ---------- */
-function ChatPanel({ chat, players, meId, closeIds, canGuess, onGuess, role, result, myPoints, compact, className = "" }:
-  GameProps & { canGuess: boolean; compact?: boolean; className?: string }) {
+/** Messages only the describer and correct guessers receive. */
+const PRIVATE_BUBBLE = "rounded-xl border-[3px] border-black bg-success px-1.5 py-0.5";
+/** Short phones: the chat list gives up the height of the "You got it" bar, so the input doesn't move down. */
+const SOLVED_CHAT = "[@media(max-height:719px)]:h-[clamp(32px,calc(22vh-56px),200px)]";
+function ChatPanel({ chat, players, meId, closeIds, guessed, onGuess, role, result, myPoints, compact, className = "" }:
+  GameProps & { guessed: boolean; compact?: boolean; className?: string }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.scrollTo({ top: ref.current.scrollHeight }); }, [chat.length]);
   const byId = (id?: string) => players.find((x) => x.id === id);
+  const insider = guessed && !result; // got it, round still on: private chat
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const t = text.trim();
@@ -351,7 +361,7 @@ function ChatPanel({ chat, players, meId, closeIds, canGuess, onGuess, role, res
   };
   return (
     <div className={`card flex flex-col overflow-hidden ${className}`}>
-      <div ref={ref} className={`scroll-chunky flex flex-col gap-1 overflow-y-auto px-3 py-2 ${compact ? (result ? "h-[clamp(64px,13vh,200px)]" : "h-[clamp(84px,22vh,200px)]") : "min-h-0 flex-1"}`} aria-live="polite">
+      <div ref={ref} className={`scroll-chunky flex flex-col gap-1 overflow-y-auto px-3 py-2 ${compact ? (result ? "h-[clamp(64px,13vh,200px)]" : `h-[clamp(84px,22vh,200px)] ${insider && role === "guesser" ? SOLVED_CHAT : ""}`) : "min-h-0 flex-1"}`} aria-live="polite">
         {chat.map((m) => {
           if (m.kind !== "guess") {
             return <div key={m.id} className="self-center rounded-full border-[3px] border-black bg-success px-3 py-0.5 text-sm font-bold">{m.text}</div>;
@@ -360,7 +370,7 @@ function ChatPanel({ chat, players, meId, closeIds, canGuess, onGuess, role, res
           const close = m.playerId === meId && closeIds.has(m.id);
           return (
             <motion.div key={m.id} initial={{ x: -16, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={spring}
-              className={`flex items-start gap-1.5 text-[15px] leading-snug ${close ? "rounded-xl border-[3px] border-black bg-primary px-1.5 py-0.5" : ""}`}>
+              className={`flex items-start gap-1.5 text-[15px] leading-snug ${close ? "rounded-xl border-[3px] border-black bg-primary px-1.5 py-0.5" : m.guessedOnly ? PRIVATE_BUBBLE : ""}`}>
               {a && <Avatar emoji={a.avatar} color={a.color} size={22} className="mt-0.5" />}
               <span className="min-w-0 flex-1 break-words"><b>{a?.name}</b> {m.text}</span>
               {close && <span className="shrink-0 text-xs font-bold uppercase">So close!</span>}
@@ -372,14 +382,16 @@ function ChatPanel({ chat, players, meId, closeIds, canGuess, onGuess, role, res
         <motion.div initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={spring} role="status"
           className="border-t-[3px] border-black bg-success px-3 py-1 text-center font-display text-xl">
           🎉 You got it! +{myPoints}
+          <div id="private-chat-note" className="font-body text-xs font-bold">🔒 Only players who got it can see this</div>
         </motion.div>
       )}
       {role === "guesser" ? (
         <form onSubmit={submit} className="flex gap-2 border-t-[3px] border-black bg-paper p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-          <input className="field" value={text} onChange={(e) => setText(e.target.value)} disabled={!canGuess}
-            placeholder={canGuess ? "Type your guess…" : result ? "Round over" : "Sit tight…"} aria-label="Your guess"
+          <input className="field" value={text} onChange={(e) => setText(e.target.value)} disabled={!!result}
+            placeholder={result ? "Round over" : insider ? "Chat with solvers…" : "Type your guess…"}
+            aria-label={insider ? "Message to players who got it" : "Your guess"} aria-describedby={insider ? "private-chat-note" : undefined}
             autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send" maxLength={60} />
-          <button className="btn btn-success shrink-0 !px-5" disabled={!canGuess || !text.trim()}>Guess</button>
+          <button className="btn btn-success shrink-0 !px-5" disabled={!!result || !text.trim()}>{insider ? "Send" : "Guess"}</button>
         </form>
       ) : (
         <div className="border-t-[3px] border-black bg-paper px-3 py-1.5 text-center text-sm font-bold opacity-70">{result ? "Round over — next one is on its way" : "👀 Guesses show up here — no peeking at the answer, you wrote it!"}</div>
@@ -416,7 +428,7 @@ function ComposePane({ chat, players, banned, onSend }: { chat: ChatMessage[]; p
           {chat.map((m) => {
             const a = players.find((x) => x.id === m.playerId);
             return m.kind === "guess"
-              ? <p key={m.id} className="text-[15px]"><b>{a?.name}</b> {m.text}</p>
+              ? <p key={m.id} className={`text-[15px] ${m.guessedOnly ? PRIVATE_BUBBLE : ""}`}><b>{a?.name}</b> {m.text}</p>
               : <p key={m.id} className="my-1 text-center text-sm font-bold">{m.text}</p>;
           })}
         </div>

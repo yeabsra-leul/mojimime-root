@@ -27,7 +27,7 @@ for (let round = 1; round <= 6; round++) {
   const idx = round % 3; const phrase = d.view.choices[idx].phrase; phrases.push(phrase);
   d.emit("phrase:choose", idx); await until(() => gs.every(g => g.view.phase === "round"), 3000);
   ok(gs.every(g => g.view.phrase === null && !JSON.stringify(g.view).includes(phrase)), `R${round}: none of the 5 guessers' payloads contain the phrase`);
-  ok((await emit(d, "clue:send", "🎬🍿")).ok, `R${round}: clue sent`);
+  ok((await emit(d, "clue:send", "🎬✨")).ok, `R${round}: clue sent`);
   const before = sumScores(host);
   const t0 = Date.now();
 

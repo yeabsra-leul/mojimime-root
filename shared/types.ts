@@ -70,6 +70,8 @@ export interface ChatMessage {
   kind: "guess" | "system" | "correct";
   playerId?: string;
   text: string;
+  /** Sent after guessing correctly: only the describer and others who had guessed receive it. */
+  guessedOnly?: boolean;
 }
 
 export interface RoundDelta {

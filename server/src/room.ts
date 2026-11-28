@@ -22,6 +22,10 @@ export interface ServerPlayer extends PlayerPublic {
   clueLimit: TokenBucket; // 1 clue/second
 }
 
+/** `to` limits who ever receives a message (player ids); it is never sent. */
+type StoredMessage = ChatMessage & { to?: ReadonlySet<string> };
+const CHAT_KEPT = 100;
+
 /** Public rooms have no host, so their settings are fixed. */
 export const PUBLIC_SETTINGS: Readonly<Settings> = {
   cycles: DEFAULT_SETTINGS.cycles, roundSeconds: 60, categories: CATEGORIES.map((c) => c.id), language: "en",
@@ -60,7 +64,7 @@ export class Room {
   revealed = new Set<number>();
   revealsDone = 0;
   clues: Clue[] = [];
-  chat: ChatMessage[] = [];
+  chat: StoredMessage[] = [];
   deltas = new Map<string, RoundDelta>();
   deadline: number | null = null;
   roundStartedAt = 0;
@@ -331,10 +335,18 @@ export class Room {
   /** Returns the chat message id if the guess was close, so the caller can tell the guesser alone. */
   guess(by: string, raw: string): string | undefined {
     const p = this.players.get(by);
-    if (!p || this.phase !== "round" || !this.secret || by === this.describerId || p.hasGuessed) return;
+    if (!p || this.phase !== "round" || !this.secret || by === this.describerId) return;
     if (!p.guessLimit.take()) return; // over the rate limit: silently dropped
     const text = raw.trim().slice(0, SESSION_LIMITS.guessMax);
     if (!text) return;
+    const shown = this.isPublic ? censor(text) : text;
+
+    // They know the answer: plain chat, never judged, and only for others who know it too.
+    if (p.hasGuessed) {
+      const knows = [...this.players.values()].filter((x) => x.hasGuessed).map((x) => x.id);
+      this.pushChat({ kind: "guess", playerId: p.id, text: shown, guessedOnly: true, to: new Set([this.describerId!, ...knows]) });
+      return void this.touch();
+    }
 
     if (sameAnswer(text, this.secret.phrase, this.language)) {
       const total = this.settings.roundSeconds * 1000;
@@ -354,7 +366,7 @@ export class Room {
       if (this.allGuessed()) return void this.endRound();
     } else {
       // everyone sees an ordinary message; closeness is never part of the shared state
-      const id = this.pushChat({ kind: "guess", playerId: p.id, text: this.isPublic ? censor(text) : text });
+      const id = this.pushChat({ kind: "guess", playerId: p.id, text: shown });
       const close = isClose(text, this.secret.phrase, this.language);
       this.touch();
       return close ? id : undefined;
@@ -367,10 +379,12 @@ export class Room {
     return eligible.length > 0 && eligible.every((p) => p.hasGuessed);
   }
 
-  private pushChat(m: Omit<ChatMessage, "id">): string {
+  private pushChat(m: Omit<StoredMessage, "id">): string {
     const id = randomUUID().slice(0, 8);
     this.chat.push({ id, ...m });
-    if (this.chat.length > 100) this.chat.shift();
+    // trimmed separately, so private chatter can't push messages out of other players' history
+    const alike = this.chat.filter((x) => !x.to === !m.to);
+    if (alike.length > CHAT_KEPT) this.chat.splice(this.chat.indexOf(alike[0]), 1);
     return id;
   }
 
@@ -462,7 +476,8 @@ export class Room {
   viewFor(playerId: string): RoomView {
     const isDescriber = playerId === this.describerId;
     const live = this.phase === "round" && this.secret;
-    const showPhrase = !!live && isDescriber;
+    // the describer, and anyone who has guessed it; derived each time, so a reconnect keeps it
+    const showPhrase = !!live && (isDescriber || !!this.players.get(playerId)?.hasGuessed);
     return {
       code: this.code, phase: this.phase, meId: playerId,
       players: [...this.players.values()].map(({ token: _t, socketId: _s, ...pub }) => ({ ...pub, isHost: pub.id === this.hostId })),
@@ -479,9 +494,10 @@ export class Room {
         ? maskPhrase(this.secret!.phrase, showPhrase ? [...this.secret!.phrase].map((_, i) => i) : this.revealed)
         : null,
       phrase: showPhrase ? this.secret!.phrase : null,
-      banned: showPhrase ? this.banned : null,
+      banned: live && isDescriber ? this.banned : null,
       choices: this.phase === "choosing" && isDescriber ? this.choices : null,
-      clues: this.clues, chat: this.chat,
+      clues: this.clues,
+      chat: this.chat.filter((m) => !m.to || m.to.has(playerId)).map(({ to: _to, ...m }) => m),
       myPoints: live && this.players.get(playerId)?.hasGuessed ? this.deltas.get(playerId)?.points ?? null : null,
       totalSeconds: this.settings.roundSeconds,
       deadline: this.deadline, serverNow: Date.now(),
