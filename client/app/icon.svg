@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- The mime mascot (components/Logo.tsx), cut down for tiny sizes. Outlines are 4/64 = 3px on a 48px control.
+       After editing, re-export favicon.ico, apple-icon.png and public/icon-*.png. -->
+  <rect width="64" height="64" rx="14" fill="#FFD23F"/>
+  <g stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="32" cy="36" r="22" fill="#fff"/>
+    <path d="M8 27C8 13 19 8 32 8S56 13 56 26C50 22 42 20 32 20S14 22 8 27Z" fill="#2B2B2B"/>
+    <path d="M32 8q1-4 6-4" fill="none"/>
+    <path d="M23 46q9 9 18 0" fill="none"/>
+  </g>
+  <circle cx="24" cy="36" r="4"/>
+  <circle cx="40" cy="36" r="4"/>
+</svg>

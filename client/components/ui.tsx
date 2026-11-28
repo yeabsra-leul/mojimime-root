@@ -111,8 +111,11 @@ export function RoundChip({ roundNo, totalRounds, cycleNo, cycles }: { roundNo: 
 /** Lives in the top-left of every in-room screen, far from the guess and clue controls. */
 export function LeaveButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="btn btn-sm btn-paper shrink-0 !px-2.5" style={{ boxShadow: "2px 2px 0 #000" }} onClick={onClick}>
-      ← Leave
+    <button type="button" className="btn btn-sm btn-paper inline-flex shrink-0 items-center gap-1 !px-2.5" style={{ boxShadow: "2px 2px 0 #000" }} onClick={onClick}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M19 12H5M11 6l-6 6 6 6" />
+      </svg>
+      Leave
     </button>
   );
 }

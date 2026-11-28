@@ -18,6 +18,7 @@ export function EmojiPicker({ onPick, banned = NONE }: { onPick: (e: string) => 
   const [tab, setTab] = useState<Tab>("smileys");
   // Snapshot taken when the Recent tab opens, so buttons don't move under your finger while picking.
   const [recent, setRecent] = useState<string[]>([]);
+  const search = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -48,11 +49,20 @@ export function EmojiPicker({ onPick, banned = NONE }: { onPick: (e: string) => 
     setTab(t);
     setQ("");
   };
-  const pick = (e: string) => { addRecent(e); onPick(e); };
+  const pick = (e: string) => {
+    addRecent(e);
+    onPick(e);
+    if (!query) return;
+    // picked from a search: empty the field, ready for the next word
+    setQ("");
+    setRecent(readRecent());
+    // not on touch screens, where focusing would pop the keyboard back over the grid
+    if (matchMedia("(pointer: fine)").matches) search.current?.focus();
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <input type="search" className="field !min-h-[40px] shrink-0 !py-1" placeholder="🔍 Search emojis (lion, pizza, japan…)"
+      <input ref={search} type="search" className="field !min-h-[40px] shrink-0 !py-1" placeholder="🔍 Search emojis (lion, pizza, japan…)"
         value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search emojis" enterKeyHint="search" />
       {banned.length > 0 && (
         <p className="-my-1 shrink-0 text-center text-xs font-bold max-lg:[@media(max-height:719px)]:hidden" role="note">
