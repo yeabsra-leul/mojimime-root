@@ -10,13 +10,13 @@ import { Lobby } from "@/screens/Lobby";
 import { Game } from "@/screens/Game";
 import { Final } from "@/screens/Final";
 import { fireConfetti } from "@/components/ui";
-import { ME, mockCategory, mockChat, mockClues, mockPhrase, mockPlayers, mockRevealOrder, mockRound, mockSettings } from "@/lib/mock";
+import { ME, mockCategory, mockChat, mockClues, mockPhrase, mockPlayers, mockRevealOrder, mockTurn, mockSettings } from "@/lib/mock";
 
-type Screen = "home" | "lobby" | "lobby-guest" | "guesser" | "describer" | "roundEnd" | "final";
+type Screen = "home" | "lobby" | "lobby-guest" | "guesser" | "describer" | "turnEnd" | "final";
 const SCREENS: { id: Screen; label: string }[] = [
   { id: "home", label: "1 Home" }, { id: "lobby", label: "2 Lobby (host)" }, { id: "lobby-guest", label: "2 Lobby (guest)" },
   { id: "guesser", label: "3 Guesser" }, { id: "describer", label: "4 Describer" },
-  { id: "roundEnd", label: "5 Round end" }, { id: "final", label: "6 Final" },
+  { id: "turnEnd", label: "5 Turn end" }, { id: "final", label: "6 Final" },
 ];
 const TOTAL = 60;
 
@@ -27,7 +27,7 @@ export function Demo() {
   const [clues, setClues] = useState<Clue[]>(mockClues);
   const [chat, setChat] = useState<ChatMessage[]>(mockChat);
   const [me, setMe] = useState(mockPlayers);
-  const [roundEndIn, setRoundEndIn] = useState(6);
+  const [turnEndIn, setTurnEndIn] = useState(6);
 
   useEffect(() => {
     const q = new URLSearchParams(location.search).get("screen") as Screen | null;
@@ -36,17 +36,17 @@ export function Demo() {
   }, []);
 
   const inGame = screen === "guesser" || screen === "describer";
-  const onBreak = screen === "roundEnd";
+  const onBreak = screen === "turnEnd";
   useEffect(() => {
     if (!inGame) return;
     const t = setInterval(() => setSecs((s) => (s <= 0 ? TOTAL : s - 1)), 1000);
     return () => clearInterval(t);
   }, [inGame]);
   useEffect(() => {
-    if (screen !== "roundEnd") return;
+    if (screen !== "turnEnd") return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Phase 1 mock countdown
-    setRoundEndIn(6);
-    const t = setInterval(() => setRoundEndIn((n) => (n <= 1 ? 6 : n - 1)), 1000);
+    setTurnEndIn(6);
+    const t = setInterval(() => setTurnEndIn((n) => (n <= 1 ? 6 : n - 1)), 1000);
     return () => clearInterval(t);
   }, [screen]);
 
@@ -84,10 +84,10 @@ export function Demo() {
         <Game role={guessRole} players={players.map((p) => (screen === "describer" ? { ...p, hasGuessed: p.id === "pixel" || p.id === "luna" } : p))}
           meId={ME} describerId={screen === "describer" ? ME : "mia"} phrase={screen === "describer" || solved ? mockPhrase : undefined}
           masked={screen === "describer" || solved ? maskPhrase(mockPhrase, [...mockPhrase].map((_, i) => i)) : masked} lang="en"
-          category={mockCategory} secondsLeft={secs} totalSeconds={TOTAL} roundNo={3} totalRounds={12} cycleNo={1} cycles={3}
+          category={mockCategory} secondsLeft={secs} totalSeconds={TOTAL} roundNo={1} rounds={3} turnNo={3} turnsInRound={4} upNext={onBreak ? "turn" : null}
           clues={clues} chat={chat} closeIds={new Set<string>()} onGuess={onGuess} onSendClue={onSendClue}
-          myPoints={me.find((p) => p.id === ME)?.hasGuessed ? 200 : null} result={onBreak ? mockRound : null}
-          nextIn={roundEndIn} isHost onSkip={() => setScreen("guesser")} onLeave={() => setScreen("home")} />
+          myPoints={me.find((p) => p.id === ME)?.hasGuessed ? 200 : null} result={onBreak ? mockTurn : null}
+          nextIn={turnEndIn} isHost onSkip={() => setScreen("guesser")} onLeave={() => setScreen("home")} />
       )}
       {screen === "final" && <Final players={players} meId={ME} isHost nextGameIn={null} onAgain={() => setScreen("lobby")} onLeave={() => setScreen("home")} />}
 

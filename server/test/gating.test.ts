@@ -32,7 +32,7 @@ async function hostOn(t: TestContext, port: number, enabled: string | undefined)
   return {
     view: () => state.view,
     ask: async (language: string) => {
-      socket.emit("room:settings", { ...state.view.settings, cycles: 2, language });
+      socket.emit("room:settings", { ...state.view.settings, rounds: 2, language });
       await wait();
       return state.view.settings;
     },
@@ -44,7 +44,7 @@ test("default: only English is listed, and asking for am gets English", async (t
   assert.deepEqual(host.view().languages.map((l: { id: string }) => l.id), ["en"]);
   const settings = await host.ask("am");
   assert.equal(settings.language, "en");
-  assert.equal(settings.cycles, 2, "the rest of the settings still apply");
+  assert.equal(settings.rounds, 2, "the rest of the settings still apply");
 });
 
 test("ENABLED_LANGUAGES=en,am: both listed, am works, om does not", async (t) => {

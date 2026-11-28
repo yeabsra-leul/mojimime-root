@@ -10,8 +10,8 @@ import { Room } from "../src/room";
 
 const SECRET = "kept between solvers";
 
-/** Four players mid-round: Ann describes, the others guess. */
-function liveRound(isPublic = false) {
+/** Four players mid-turn: Ann describes, the others guess. */
+function liveTurn(isPublic = false) {
   const room = new Room("TEST", () => {}, isPublic);
   const add = (name: string) => {
     const p = room.addPlayer(name, "😎", `socket-${name}`);
@@ -34,7 +34,7 @@ const texts = (room: Room, id: string) => room.viewFor(id).chat.map((m) => m.tex
 
 describe("the phrase", () => {
   test("reaches the describer and correct guessers only", () => {
-    const { room, ann, bob, cy, dee, phrase } = liveRound();
+    const { room, ann, bob, cy, dee, phrase } = liveTurn();
     room.guess(bob.id, phrase);
     for (const id of [ann.id, bob.id]) {
       const v = room.viewFor(id);
@@ -46,7 +46,7 @@ describe("the phrase", () => {
   });
 
   test("a late joiner sees blanks", () => {
-    const { room, add, bob, phrase } = liveRound(true);
+    const { room, add, bob, phrase } = liveTurn(true);
     room.guess(bob.id, phrase);
     room.guess(bob.id, SECRET);
     const late = add("Eve");
@@ -54,11 +54,11 @@ describe("the phrase", () => {
     assert.ok(!texts(room, late.id).includes(SECRET));
   });
 
-  test("is withdrawn at round end and stays withdrawn next round", () => {
-    const { room, ann, bob, phrase } = liveRound();
+  test("is withdrawn at turn end and stays withdrawn next turn", () => {
+    const { room, ann, bob, phrase } = liveTurn();
     room.guess(bob.id, phrase);
     room.guess(bob.id, SECRET);
-    room.endRound();
+    room.endTurn();
     for (const p of room.players.values()) assert.equal(room.viewFor(p.id).phrase, null);
     room.skipWait(ann.id);
     room.choose(bob.id, 0);
@@ -73,7 +73,7 @@ describe("the phrase", () => {
 
 describe("chat after guessing", () => {
   test("reaches the describer and earlier solvers, never anyone still guessing", () => {
-    const { room, ann, bob, cy, dee, phrase } = liveRound();
+    const { room, ann, bob, cy, dee, phrase } = liveTurn();
     room.guess(bob.id, phrase);
     room.guess(cy.id, phrase);
     room.guess(bob.id, SECRET);
@@ -83,13 +83,13 @@ describe("chat after guessing", () => {
       assert.deepEqual(Object.keys(m).sort(), ["guessedOnly", "id", "kind", "playerId", "text"], "recipient list isn't sent");
     }
     assert.ok(!texts(room, dee.id).includes(SECRET));
-    room.endRound(); // the break must not hand it over either
+    room.endTurn(); // the break must not hand it over either
     assert.ok(!texts(room, dee.id).includes(SECRET));
     assert.ok(texts(room, cy.id).includes(SECRET));
   });
 
   test("is never judged: repeating or nearly repeating the answer does nothing", () => {
-    const { room, bob, cy, phrase } = liveRound();
+    const { room, bob, cy, phrase } = liveTurn();
     room.guess(bob.id, phrase);
     const score = bob.score, announced = room.chat.length;
     bob.guessLimit.take = () => true;
@@ -102,14 +102,14 @@ describe("chat after guessing", () => {
   });
 
   test("is rate limited", () => {
-    const { room, bob, phrase } = liveRound();
+    const { room, bob, phrase } = liveTurn();
     room.guess(bob.id, phrase);
     for (let i = 0; i < 20; i++) room.guess(bob.id, `spam ${i}`);
     assert.ok(room.chat.filter((m) => m.guessedOnly).length <= 3);
   });
 
   test("can't push messages out of other players' history", () => {
-    const { room, bob, cy, phrase } = liveRound();
+    const { room, bob, cy, phrase } = liveTurn();
     room.guess(cy.id, "an early wrong guess");
     room.guess(bob.id, phrase);
     bob.guessLimit.take = () => true;
@@ -119,7 +119,7 @@ describe("chat after guessing", () => {
   });
 
   test("is filtered in public rooms", () => {
-    const { room, bob, phrase } = liveRound(true);
+    const { room, bob, phrase } = liveTurn(true);
     room.guess(bob.id, phrase);
     room.guess(bob.id, "shit");
     assert.equal(room.chat.at(-1)!.text, "***");
@@ -161,7 +161,7 @@ describe("over the wire", () => {
     ann.socket.emit("game:start");
     await until(() => !!ann.view?.choices);
     ann.socket.emit("phrase:choose", 0);
-    await until(() => ann.view.phase === "round" && bob.view?.phase === "round" && cy.view?.phase === "round");
+    await until(() => ann.view.phase === "turn" && bob.view?.phase === "turn" && cy.view?.phase === "turn");
     const phrase: string = ann.view.phrase;
 
     bob.socket.emit("guess:send", phrase);

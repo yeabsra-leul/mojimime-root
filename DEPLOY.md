@@ -21,7 +21,7 @@ Two pieces, deployed separately:
 | `TRUST_PROXY_HOPS` | yes behind a proxy | `1` on Render/Fly (one reverse proxy). Makes per-IP rate limits use the real client IP. Verify it, see below. |
 | `PORT` | no | Injected by the platform (Render: `10000`). Default `4000`. |
 | `ENABLED_LANGUAGES` | no | Phrase languages hosts may pick. Default `en` (no selector). See README before adding others. |
-| `MIN_PUBLIC_PLAYERS` | no | Connected players needed to auto-start a public game. Default `3`, range 2-10. |
+| `MIN_PUBLIC_PLAYERS` | no | Connected players needed to auto-start a public game. Default `2`, range 2-10. |
 | `PUBLIC_START_COUNTDOWN_S` | no | Seconds from reaching that number to the game starting. Default `5`. |
 | `LOG_LEVEL` | no | `info` (default) or `debug` (logs each connection's detected IP). |
 | `NODE_ENV` | set by the Dockerfile | `production` |

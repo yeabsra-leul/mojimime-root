@@ -1,10 +1,10 @@
-import type { Category, ChatMessage, Clue, LanguageInfo, MaskedChar, Phase, PlayerPublic, RoundResult, Settings } from "./types";
+import type { Category, ChatMessage, Clue, LanguageInfo, MaskedChar, Phase, PlayerPublic, TurnResult, Settings } from "./types";
 
 export const SESSION_LIMITS = {
   nameMax: 16,
   guessMax: 60,
   clueEmojisMax: 8,
-  cluesPerRound: 30,
+  cluesPerTurn: 30,
 } as const;
 
 export interface PhraseChoice {
@@ -27,30 +27,33 @@ export interface RoomView {
   minPlayers: number;
   /** Public rooms: length of the auto-start countdown. */
   startCountdownSeconds: number;
+  /** The current round (everyone describing once), out of settings.rounds. 0 before a game. */
   roundNo: number;
-  totalRounds: number;
-  /** Which cycle this round is in (a cycle is everyone describing once), out of settings.cycles. */
-  cycleNo: number;
+  /** The current turn (one player describing) within this round, and how many turns the round has. */
+  turnNo: number;
+  turnsInRound: number;
+  /** ONLY during the break: another turn of this round, a new round, or the podium. */
+  upNext: "turn" | "round" | "final" | null;
   describerId: string | null;
   category: Category | null;
   /** Blanked phrase (fully revealed for whoever receives `phrase`). */
   masked: MaskedChar[][] | null;
-  /** During a round, ONLY set for the describer and players who have guessed it. */
+  /** During a turn, ONLY set for the describer and players who have guessed it. */
   phrase: string | null;
-  /** ONLY set for the describer during the round: emojis they may not use. It gives the phrase away. */
+  /** ONLY set for the describer during the turn: emojis they may not use. It gives the phrase away. */
   banned: string[] | null;
   /** ONLY set for the describer while choosing. */
   choices: PhraseChoice[] | null;
   clues: Clue[];
   chat: ChatMessage[];
-  /** Points the recipient earned by guessing this round; null until they guess (and outside live rounds). */
+  /** Points the recipient earned by guessing this turn; null until they guess (and outside live turns). */
   myPoints: number | null;
   totalSeconds: number;
-  /** Epoch ms deadline for the current phase (choosing / round / roundEnd; public rooms also lobby countdown / final). */
+  /** Epoch ms deadline for the current phase (choosing / turn / turnEnd; public rooms also lobby countdown / final). */
   deadline: number | null;
   /** Server clock at send time, so clients can correct for skew. */
   serverNow: number;
-  result: RoundResult | null;
+  result: TurnResult | null;
 }
 
 export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -68,7 +71,7 @@ export interface ClientToServerEvents {
   "phrase:choose": (index: number) => void;
   "clue:send": (emojis: string, cb?: (r: Ack) => void) => void;
   "guess:send": (text: string) => void;
-  "round:next": () => void;
+  "turn:next": () => void;
 }
 
 export interface ServerToClientEvents {

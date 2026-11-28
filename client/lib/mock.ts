@@ -1,4 +1,4 @@
-import type { ChatMessage, Clue, PlayerPublic, RoundResult, Settings } from "@shared/types";
+import type { ChatMessage, Clue, PlayerPublic, TurnResult, Settings } from "@shared/types";
 import { DEFAULT_SETTINGS } from "@shared/types";
 
 const P = (
@@ -39,7 +39,7 @@ export const mockChat: ChatMessage[] = [
   { id: "m6", kind: "guess", playerId: "otto", text: "hakuna matata??" },
 ];
 
-export const mockRound: RoundResult = {
+export const mockTurn: TurnResult = {
   phrase: mockPhrase,
   category: "movies",
   clues: mockClues,

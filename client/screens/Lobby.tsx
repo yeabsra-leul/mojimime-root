@@ -76,16 +76,16 @@ export function Lobby({
         {!isPublic && <Card tilt={-0.6} delay={0.16} className="flex flex-col gap-4 p-4">
           <h2 className="text-2xl">Settings {!isHost && <span className="text-base opacity-60">(host only)</span>}</h2>
           <div>
-            <div className="mb-1.5 font-bold">Cycles <span className="font-medium opacity-60">· everyone describes once per cycle</span></div>
-            <Segmented label="Cycles" disabled={!isHost} value={settings.cycles}
+            <div className="mb-1.5 font-bold">Rounds <span className="font-medium opacity-60">· everyone describes once per round</span></div>
+            <Segmented label="Rounds" disabled={!isHost} value={settings.rounds}
               options={[1, 2, 3].map((n) => ({ value: n as 1 | 2 | 3, label: String(n) }))}
-              onChange={(cycles) => onSettings({ ...settings, cycles })} />
+              onChange={(rounds) => onSettings({ ...settings, rounds })} />
           </div>
           <div>
-            <div className="mb-1.5 font-bold">Round time</div>
-            <Segmented label="Round time" disabled={!isHost} value={settings.roundSeconds}
+            <div className="mb-1.5 font-bold">Turn time</div>
+            <Segmented label="Turn time" disabled={!isHost} value={settings.turnSeconds}
               options={[45, 60, 90].map((n) => ({ value: n, label: `${n}s` }))}
-              onChange={(roundSeconds) => onSettings({ ...settings, roundSeconds })} />
+              onChange={(turnSeconds) => onSettings({ ...settings, turnSeconds })} />
           </div>
           {languages.length > 1 && <div>
             <div className="mb-1.5 font-bold">Phrase language</div>
@@ -123,7 +123,7 @@ export function Lobby({
 
       {isPublic && (
         <p className="text-center font-bold text-white [text-shadow:2px_2px_0_#000]">
-          {settings.cycles} cycles · {settings.roundSeconds}s rounds · all categories · be kind, you&apos;re playing with strangers
+          {settings.rounds} rounds · {settings.turnSeconds}s turns · all categories · be kind, you&apos;re playing with strangers
         </p>
       )}
 

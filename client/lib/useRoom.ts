@@ -132,7 +132,7 @@ export function useRoom() {
     start: () => sock.current?.emit("game:start"),
     again: () => sock.current?.emit("game:again"),
     choose: (i: number) => sock.current?.emit("phrase:choose", i),
-    nextRound: () => sock.current?.emit("round:next"),
+    nextTurn: () => sock.current?.emit("turn:next"),
     guess: (t: string) => sock.current?.emit("guess:send", t),
     clue: (e: string) => sock.current?.emit("clue:send", e, (r) => { if (!r.ok) showToast(r.error); }),
   };

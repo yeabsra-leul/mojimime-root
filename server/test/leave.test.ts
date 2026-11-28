@@ -55,13 +55,13 @@ async function privateRoom() {
   await wait(150);
   return [ann, bob, cy];
 }
-async function liveRound() {
+async function liveTurn() {
   const people = await privateRoom();
   people[0].socket.emit("game:start");
   await wait(150);
   people[0].socket.emit("phrase:choose", 0); // the host describes first
   await wait(150);
-  assert.equal(people[0].view.phase, "round");
+  assert.equal(people[0].view.phase, "turn");
   return people;
 }
 const names = (c: Client) => c.view.players.map((p: any) => p.name);
@@ -88,55 +88,55 @@ test("lobby host: host passes on", async () => {
   await assertGone(ann);
 });
 
-test("live round, guesser: removed, round goes on", async () => {
-  const [ann, bob, cy] = await liveRound();
+test("live turn, guesser: removed, turn goes on", async () => {
+  const [ann, bob, cy] = await liveTurn();
   bob.leave();
   await wait(150);
   assert.deepEqual(names(ann), ["Ann", "Cy"]);
-  assert.equal(cy.view.phase, "round");
+  assert.equal(cy.view.phase, "turn");
   assert.equal(ann.view.describerId, ann.view.meId);
   assert.ok(cy.view.chat.some((m: any) => m.text === "Bob left"));
   await assertGone(bob);
 });
 
-test("live round, last guesser still guessing: round ends", async () => {
-  const [ann, bob, cy] = await liveRound();
+test("live turn, last guesser still guessing: turn ends", async () => {
+  const [ann, bob, cy] = await liveTurn();
   bob.socket.emit("guess:send", ann.view.phrase);
   await wait(150);
   cy.leave();
   await wait(150);
-  assert.equal(bob.view.phase, "roundEnd");
+  assert.equal(bob.view.phase, "turnEnd");
 });
 
-test("live round, describer who is also host: round skipped and host passes on", async () => {
-  const [ann, bob, cy] = await liveRound();
+test("live turn, describer who is also host: turn skipped and host passes on", async () => {
+  const [ann, bob, cy] = await liveTurn();
   ann.leave();
   await wait(150);
-  assert.equal(bob.view.phase, "roundEnd");
+  assert.equal(bob.view.phase, "turnEnd");
   assert.equal(bob.view.result.skipped, true);
   assert.deepEqual(names(cy), ["Bob", "Cy"]);
   assert.equal(host(cy), "Bob");
   await assertGone(ann);
 });
 
-test("host who is not describing: host passes on, round goes on", async () => {
+test("host who is not describing: host passes on, turn goes on", async () => {
   const [ann, bob, cy] = await privateRoom();
   ann.socket.emit("game:start");
   await wait(150);
   ann.socket.emit("phrase:choose", 0);
   await wait(150);
-  ann.socket.emit("round:next"); // not in the break yet: ignored
+  ann.socket.emit("turn:next"); // not in the break yet: ignored
   bob.socket.emit("guess:send", ann.view.phrase);
   cy.socket.emit("guess:send", ann.view.phrase);
   await wait(150);
-  ann.socket.emit("round:next");
+  ann.socket.emit("turn:next");
   await wait(150);
-  bob.socket.emit("phrase:choose", 0); // Bob describes round 2
+  bob.socket.emit("phrase:choose", 0); // Bob describes turn 2
   await wait(150);
-  assert.equal(cy.view.phase, "round");
+  assert.equal(cy.view.phase, "turn");
   ann.leave();
   await wait(150);
-  assert.equal(cy.view.phase, "round");
+  assert.equal(cy.view.phase, "turn");
   assert.equal(host(cy), "Bob");
   assert.deepEqual(names(bob), ["Bob", "Cy"]);
 });
@@ -154,7 +154,7 @@ test("public game down to one player: back to waiting", async () => {
 });
 
 test("Leave pressed while offline applies once the connection is back", async () => {
-  const [ann, bob] = await liveRound();
+  const [ann, bob] = await liveTurn();
   const bobsId = bob.view.meId;
   bob.socket.disconnect();
   await wait(150);

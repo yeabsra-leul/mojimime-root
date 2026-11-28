@@ -21,7 +21,7 @@ export function App() {
   }, []);
 
   // leaving a game in progress costs your score, so ask first; elsewhere just go
-  const live = view?.phase === "choosing" || view?.phase === "round" || view?.phase === "roundEnd";
+  const live = view?.phase === "choosing" || view?.phase === "turn" || view?.phase === "turnEnd";
   const [confirming, setConfirming] = useState(false);
   if (confirming && !live) setConfirming(false); // the game ended while we were asking
   const leave = () => { setConfirming(false); setInvite(""); r.leave(); };
@@ -53,19 +53,19 @@ export function App() {
         onSettings={r.settings} onStart={r.start} onLeave={askLeave} />;
     case "choosing":
       return <Choosing choices={view.choices} lang={view.settings.language} describer={describer} secondsLeft={secs} roundNo={view.roundNo}
-        totalRounds={view.totalRounds} cycleNo={view.cycleNo} cycles={view.settings.cycles} onChoose={r.choose} onLeave={askLeave} />;
-    // one Game instance covers the live round and the break after it, so the layout never switches
-    case "round":
-    case "roundEnd": {
-      const result = view.phase === "roundEnd" ? view.result : null;
+        rounds={view.settings.rounds} turnNo={view.turnNo} turnsInRound={view.turnsInRound} onChoose={r.choose} onLeave={askLeave} />;
+    // one Game instance covers the live turn and the break after it, so the layout never switches
+    case "turn":
+    case "turnEnd": {
+      const result = view.phase === "turnEnd" ? view.result : null;
       const cat = CATEGORIES.find((c) => c.id === (result?.category ?? view.category));
       const masked = result ? maskPhrase(result.phrase, [...result.phrase].map((_, k) => k)) : view.masked ?? [];
       return <Game role={view.meId === view.describerId ? "describer" : "guesser"} players={view.players} meId={view.meId}
         describerId={view.describerId ?? ""} phrase={view.phrase ?? undefined} banned={view.banned ?? undefined} masked={masked}
         lang={view.settings.language} wideGlyphs={view.languages.find((l) => l.id === view.settings.language)?.wideGlyphs}
         category={{ label: cat?.label ?? "", icon: cat?.icon ?? "" }} secondsLeft={secs} totalSeconds={view.totalSeconds}
-        roundNo={view.roundNo} totalRounds={view.totalRounds} cycleNo={view.cycleNo} cycles={view.settings.cycles} clues={view.clues} chat={view.chat} closeIds={r.closeIds}
-        myPoints={view.myPoints} result={result} nextIn={secs} isHost={isHost} onSkip={r.nextRound} onLeave={askLeave}
+        roundNo={view.roundNo} rounds={view.settings.rounds} turnNo={view.turnNo} turnsInRound={view.turnsInRound} upNext={view.upNext} clues={view.clues} chat={view.chat} closeIds={r.closeIds}
+        myPoints={view.myPoints} result={result} nextIn={secs} isHost={isHost} onSkip={r.nextTurn} onLeave={askLeave}
         onGuess={r.guess} onSendClue={r.clue} />;
     }
     case "final":

@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   AVATAR_COLORS, AVATAR_EMOJIS, CATEGORIES, DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, maskPhrase,
-  type Category, type ChatMessage, type Clue, type Phase, type PlayerPublic, type RoundDelta, type RoundResult, type Settings,
+  type Category, type ChatMessage, type Clue, type Phase, type PlayerPublic, type TurnDelta, type TurnResult, type Settings,
 } from "../../shared/types";
 import { graphemes, isHideable } from "../../shared/text";
 import { SESSION_LIMITS, type PhraseChoice, type RoomView } from "../../shared/events";
@@ -28,7 +28,7 @@ const CHAT_KEPT = 100;
 
 /** Public rooms have no host, so their settings are fixed. */
 export const PUBLIC_SETTINGS: Readonly<Settings> = {
-  cycles: DEFAULT_SETTINGS.cycles, roundSeconds: 60, categories: CATEGORIES.map((c) => c.id), language: "en",
+  rounds: DEFAULT_SETTINGS.rounds, turnSeconds: 60, categories: CATEGORIES.map((c) => c.id), language: "en",
 };
 
 const REVEAL_AT = [30, 15]; // seconds remaining
@@ -48,13 +48,14 @@ export class Room {
   phase: Phase = "lobby";
   hostId = "";
 
-  // game state
+  // game state. A round is everyone describing once; a turn is one player describing.
+  /** Private rooms: who describes, in order, fixed when the game starts. Public rooms use whoever is seated. */
   order: string[] = [];
-  // public rooms: describers still to go this cycle, rebuilt each cycle so late joiners are included
+  /** Describers still to go this round. Filled when the round starts, so later arrivals wait for the next one. */
   queue: string[] = [];
-  cycle = 0;
-  roundIdx = -1;
-  totalRounds = 0;
+  roundNo = 0;
+  /** Turns started in the current round. */
+  turnNo = 0;
   describerId: string | null = null;
   usedPhrases = new Set<string>();
   choices: PhraseChoice[] | null = null;
@@ -65,10 +66,10 @@ export class Room {
   revealsDone = 0;
   clues: Clue[] = [];
   chat: StoredMessage[] = [];
-  deltas = new Map<string, RoundDelta>();
+  deltas = new Map<string, TurnDelta>();
   deadline: number | null = null;
-  roundStartedAt = 0;
-  result: RoundResult | null = null;
+  turnStartedAt = 0;
+  result: TurnResult | null = null;
   /** last *player* action (timers don't count), for idle cleanup */
   lastActive = Date.now();
   noConnectedSince: number | null = null;
@@ -82,7 +83,7 @@ export class Room {
 
   /* ---------- membership ---------- */
   addPlayer(name: string, avatar: string, socketId: string): ServerPlayer | string {
-    // public rooms take late joiners: they guess now and describe from the next cycle
+    // public rooms take late joiners: they guess now and describe from the next round
     if (this.phase !== "lobby" && !this.isPublic) return "Game already in progress";
     if (this.players.size >= MAX_PLAYERS) return "Room is full";
     const used = new Set([...this.players.values()].map((p) => p.color));
@@ -116,14 +117,14 @@ export class Room {
     const p = this.players.get(id);
     if (!p) return;
     p.connected = false; p.socketId = null; p.disconnectedAt = Date.now();
-    if (this.phase === "round") this.pushChat({ kind: "system", text: `${p.name} disconnected 💤` });
+    if (this.phase === "turn") this.pushChat({ kind: "system", text: `${p.name} disconnected 💤` });
     this.updateCountdown();
     this.touch();
   }
   markReconnected(p: ServerPlayer, socketId: string) {
     const wasAway = !p.connected;
     p.connected = true; p.socketId = socketId; p.disconnectedAt = null;
-    if (wasAway && this.phase === "round") this.pushChat({ kind: "system", text: `${p.name} is back! 👋` });
+    if (wasAway && this.phase === "turn") this.pushChat({ kind: "system", text: `${p.name} is back! 👋` });
     this.updateCountdown();
     this.touch();
   }
@@ -140,25 +141,25 @@ export class Room {
     if (!p) return;
     this.players.delete(id);
     if (this.hostId === id) this.passHost();
-    if (this.phase === "round") this.pushChat({ kind: "system", text: `${p.name} left` });
+    if (this.phase === "turn") this.pushChat({ kind: "system", text: `${p.name} left` });
     if (this.isPublic && this.phase !== "lobby" && this.players.size < 2) return this.toLobby();
-    if (this.phase === "choosing" || this.phase === "round") {
-      if (id === this.describerId) this.skipRound();
-      else if (this.phase === "round" && this.allGuessed()) this.endRound();
+    if (this.phase === "choosing" || this.phase === "turn") {
+      if (id === this.describerId) this.skipTurn();
+      else if (this.phase === "turn" && this.allGuessed()) this.endTurn();
     }
     this.updateCountdown();
     this.touch();
   }
 
-  /** Describer is gone: abandon this round (points already earned stay). */
-  private skipRound() {
-    if (this.phase === "choosing") return this.nextRound();
-    if (this.phase === "round") this.endRound(true);
+  /** Describer is gone: abandon this turn (points already earned stay). */
+  private skipTurn() {
+    if (this.phase === "choosing") return this.nextTurn();
+    if (this.phase === "turn") this.endTurn(true);
   }
 
   private goFinal() {
     this.phase = "final";
-    this.resetRoundState();
+    this.resetTurnState();
     if (this.isPublic) this.deadline = Date.now() + CFG.publicPodiumMs;
     this.touch();
   }
@@ -166,11 +167,12 @@ export class Room {
   /** Reset scores and wait for the next game. */
   private toLobby() {
     this.phase = "lobby";
-    this.resetRoundState();
+    this.resetTurnState();
     this.players.forEach((p) => { p.score = 0; p.hasGuessed = false; });
-    this.roundIdx = -1;
-    this.totalRounds = 0;
+    this.order = [];
     this.queue = [];
+    this.roundNo = 0;
+    this.turnNo = 0;
     this.lowSince = null;
     this.updateCountdown();
     this.touch();
@@ -191,8 +193,8 @@ export class Room {
     const cats = [...new Set(s.categories)].filter((c) => CATEGORIES.some((x) => x.id === c));
     const wanted = s.language ?? this.settings.language; // older clients don't send it
     const language = ENABLED.includes(wanted) ? wanted : "en"; // never trust the client's choice
-    if (![1, 2, 3].includes(s.cycles) || ![45, 60, 90].includes(s.roundSeconds) || cats.length === 0) return;
-    this.settings = { cycles: s.cycles, roundSeconds: s.roundSeconds, categories: cats, language };
+    if (![1, 2, 3].includes(s.rounds) || ![45, 60, 90].includes(s.turnSeconds) || cats.length === 0) return;
+    this.settings = { rounds: s.rounds, turnSeconds: s.turnSeconds, categories: cats, language };
     this.touch();
   }
 
@@ -205,13 +207,12 @@ export class Room {
   private beginGame() {
     const ready = [...this.players.values()].filter((p) => p.connected);
     this.order = ready.map((p) => p.id);
-    this.totalRounds = this.order.length * this.settings.cycles;
-    this.roundIdx = -1;
     this.queue = [];
-    this.cycle = 0;
+    this.roundNo = 0;
+    this.turnNo = 0;
     this.usedPhrases.clear();
     this.players.forEach((p) => { p.score = 0; p.hasGuessed = false; });
-    this.nextRound();
+    this.nextTurn();
   }
 
   playAgain(by: string) {
@@ -219,7 +220,7 @@ export class Room {
     this.toLobby();
   }
 
-  private resetRoundState() {
+  private resetTurnState() {
     this.describerId = null; this.choices = null; this.secret = null; this.banned = []; this.revealed.clear(); this.revealsDone = 0;
     this.clues = []; this.chat = []; this.deltas.clear(); this.deadline = null; this.result = null;
   }
@@ -248,49 +249,35 @@ export class Room {
     return out;
   }
 
-  nextRound() {
-    if (this.isPublic) return this.nextPublicRound();
-    this.roundIdx++;
-    if (this.roundIdx >= this.totalRounds) {
-      this.phase = "final";
-      this.resetRoundState();
-      this.touch();
-      return;
-    }
-    this.resetRoundState();
-    this.players.forEach((p) => { p.hasGuessed = false; });
-    // skip describers who left or are currently disconnected
-    for (let i = 0; i < this.order.length; i++) {
-      const cand = this.players.get(this.order[this.roundIdx % this.order.length]);
-      if (cand?.connected) break;
-      this.roundIdx++;
-      if (this.roundIdx >= this.totalRounds) { this.phase = "final"; this.resetRoundState(); return this.touch(); }
-    }
-    this.startChoosing(this.order[this.roundIdx % this.order.length]);
-  }
-
-  /** Public rotation: membership changes mid-game, so the schedule is built one cycle at a time. */
-  private nextPublicRound() {
-    this.resetRoundState();
+  nextTurn() {
+    this.resetTurnState();
     this.players.forEach((p) => { p.hasGuessed = false; });
     for (;;) {
       if (!this.queue.length) {
-        if (this.cycle >= this.settings.cycles) return this.goFinal();
-        this.cycle++;
-        this.queue = [...this.players.keys()];
+        if (this.roundNo >= this.settings.rounds) return this.goFinal();
+        this.roundNo++;
+        this.turnNo = 0;
+        this.queue = this.isPublic ? [...this.players.keys()] : this.order.filter((id) => this.players.has(id));
+        if (!this.queue.length) return this.goFinal();
       }
       const id = this.queue.shift()!;
+      // skip describers who left or are currently disconnected
       if (this.players.get(id)?.connected) {
-        this.roundIdx++;
+        this.turnNo++;
         return this.startChoosing(id);
       }
     }
   }
 
-  /** Rounds played plus rounds still expected; moves as people join and leave a public game. */
-  private publicTotalRounds() {
-    const left = this.queue.filter((id) => this.players.has(id)).length;
-    return this.roundIdx + 1 + left + Math.max(0, this.settings.cycles - this.cycle) * this.players.size;
+  /** Turns taken in this round plus those still to come: someone leaving before theirs lowers it. */
+  private get turnsInRound() {
+    return this.turnNo + this.queue.filter((id) => this.players.has(id)).length;
+  }
+
+  /** What follows the break. */
+  private get upNext(): "turn" | "round" | "final" {
+    if (this.queue.some((id) => this.players.get(id)?.connected)) return "turn";
+    return this.roundNo < this.settings.rounds ? "round" : "final";
   }
 
   private startChoosing(describerId: string) {
@@ -304,29 +291,29 @@ export class Room {
   choose(by: string, index: number) {
     if (this.phase !== "choosing" || by !== this.describerId || !this.choices) return;
     const c = this.choices[index];
-    if (c) this.beginRound(c);
+    if (c) this.beginTurn(c);
   }
 
-  private beginRound(c: PhraseChoice) {
+  private beginTurn(c: PhraseChoice) {
     this.secret = c;
     this.banned = bansFor(c.phrase);
     this.usedPhrases.add(c.phrase);
     this.choices = null;
-    this.phase = "round";
-    this.roundStartedAt = Date.now();
-    this.deadline = this.roundStartedAt + this.settings.roundSeconds * 1000;
+    this.phase = "turn";
+    this.turnStartedAt = Date.now();
+    this.deadline = this.turnStartedAt + this.settings.turnSeconds * 1000;
     this.revealed.clear(); this.revealsDone = 0;
     this.touch();
   }
 
   sendClue(by: string, emojis: string): string | null {
-    if (this.phase !== "round" || by !== this.describerId) return "Not your turn";
+    if (this.phase !== "turn" || by !== this.describerId) return "Not your turn";
     if (!this.players.get(by)?.clueLimit.take()) return "Slow down!";
     const check = checkClue(emojis);
     if (!check.ok) return check.error;
     const banned = findBanned(check.clue, this.banned);
     if (banned) return `${banned} can't be used for this phrase`;
-    if (this.clues.length >= SESSION_LIMITS.cluesPerRound) return "Too many clues";
+    if (this.clues.length >= SESSION_LIMITS.cluesPerTurn) return "Too many clues";
     this.clues.push({ id: randomUUID().slice(0, 8), emojis: check.clue });
     this.touch();
     return null;
@@ -335,7 +322,7 @@ export class Room {
   /** Returns the chat message id if the guess was close, so the caller can tell the guesser alone. */
   guess(by: string, raw: string): string | undefined {
     const p = this.players.get(by);
-    if (!p || this.phase !== "round" || !this.secret || by === this.describerId) return;
+    if (!p || this.phase !== "turn" || !this.secret || by === this.describerId) return;
     if (!p.guessLimit.take()) return; // over the rate limit: silently dropped
     const text = raw.trim().slice(0, SESSION_LIMITS.guessMax);
     if (!text) return;
@@ -349,7 +336,7 @@ export class Room {
     }
 
     if (sameAnswer(text, this.secret.phrase, this.language)) {
-      const total = this.settings.roundSeconds * 1000;
+      const total = this.settings.turnSeconds * 1000;
       const left = Math.max(0, (this.deadline ?? 0) - Date.now());
       const pts = 100 + Math.round((400 * left) / total); // 100..500, faster = more
       p.hasGuessed = true;
@@ -363,7 +350,7 @@ export class Room {
       }
       // the guess text itself is never broadcast
       this.pushChat({ kind: "system", text: `${p.name} guessed the phrase! 🎉` });
-      if (this.allGuessed()) return void this.endRound();
+      if (this.allGuessed()) return void this.endTurn();
     } else {
       // everyone sees an ordinary message; closeness is never part of the shared state
       const id = this.pushChat({ kind: "guess", playerId: p.id, text: shown });
@@ -388,18 +375,18 @@ export class Room {
     return id;
   }
 
-  endRound(skipped = false) {
-    if (this.phase !== "round" || !this.secret) return;
-    const deltas: RoundDelta[] = [...this.players.values()].map((p) =>
+  endTurn(skipped = false) {
+    if (this.phase !== "turn" || !this.secret) return;
+    const deltas: TurnDelta[] = [...this.players.values()].map((p) =>
       this.deltas.get(p.id) ?? { playerId: p.id, points: 0, role: p.id === this.describerId ? "describer" : "guesser", guessed: false });
     this.result = { phrase: this.secret.phrase, category: this.secret.category, clues: this.clues, deltas, skipped };
-    this.phase = "roundEnd";
-    this.deadline = Date.now() + CFG.roundEndMs;
+    this.phase = "turnEnd";
+    this.deadline = Date.now() + CFG.turnEndMs;
     this.touch();
   }
 
   skipWait(by: string) {
-    if (by === this.hostId && this.phase === "roundEnd") this.nextRound();
+    if (by === this.hostId && this.phase === "turnEnd") this.nextTurn();
   }
 
   /** Called ~3x/second by the server loop. */
@@ -411,15 +398,15 @@ export class Room {
     } else if (this.isPublic && this.phase === "final" && this.deadline && now >= this.deadline) {
       this.toLobby();
     } else if (this.phase === "choosing" && this.deadline && now >= this.deadline && this.choices) {
-      this.beginRound(this.choices[0]); // describer took too long
-    } else if (this.phase === "round" && this.secret && this.deadline) {
+      this.beginTurn(this.choices[0]); // describer took too long
+    } else if (this.phase === "turn" && this.secret && this.deadline) {
       const left = Math.ceil((this.deadline - now) / 1000);
       while (this.revealsDone < REVEAL_AT.length && left <= REVEAL_AT[this.revealsDone] && left > 0) {
         this.revealOne(); this.revealsDone++; this.touch();
       }
-      if (now >= this.deadline) this.endRound();
-    } else if (this.phase === "roundEnd" && this.deadline && now >= this.deadline) {
-      this.nextRound();
+      if (now >= this.deadline) this.endTurn();
+    } else if (this.phase === "turnEnd" && this.deadline && now >= this.deadline) {
+      this.nextTurn();
     }
   }
 
@@ -445,12 +432,12 @@ export class Room {
       }
     }
 
-    // describer dropped mid-turn: skip their round
+    // describer dropped mid-turn: skip their turn
     const d = this.describerId ? this.players.get(this.describerId) : undefined;
-    if (d && gone(d) && (this.phase === "choosing" || this.phase === "round")) { this.skipRound(); }
+    if (d && gone(d) && (this.phase === "choosing" || this.phase === "turn")) { this.skipTurn(); }
 
     // too few people left to play: wrap up with the podium
-    if (this.phase === "choosing" || this.phase === "round" || this.phase === "roundEnd") {
+    if (this.phase === "choosing" || this.phase === "turn" || this.phase === "turnEnd") {
       const connected = [...this.players.values()].filter((p) => p.connected).length;
       if (connected < 2) {
         this.lowSince ??= now;
@@ -475,7 +462,7 @@ export class Room {
   /* ---------- per-recipient view (the ONLY place secrets can leak) ---------- */
   viewFor(playerId: string): RoomView {
     const isDescriber = playerId === this.describerId;
-    const live = this.phase === "round" && this.secret;
+    const live = this.phase === "turn" && this.secret;
     // the describer, and anyone who has guessed it; derived each time, so a reconnect keeps it
     const showPhrase = !!live && (isDescriber || !!this.players.get(playerId)?.hasGuessed);
     return {
@@ -484,10 +471,10 @@ export class Room {
       settings: this.settings, languages: LANGUAGE_LIST,
       isPublic: this.isPublic, minPlayers: this.isPublic ? CFG.minPublicPlayers : MIN_PLAYERS,
       startCountdownSeconds: CFG.publicStartCountdownS,
-      roundNo: Math.min(this.roundIdx + 1, this.isPublic ? this.publicTotalRounds() : this.totalRounds),
-      totalRounds: this.isPublic ? (this.phase === "lobby" ? 0 : this.publicTotalRounds()) : this.totalRounds,
-      // a cycle is everyone describing once; a round is one describer's turn
-      cycleNo: this.isPublic ? this.cycle : this.order.length ? Math.min(Math.floor(this.roundIdx / this.order.length) + 1, this.settings.cycles) : 0,
+      roundNo: this.roundNo,
+      turnNo: this.turnNo,
+      turnsInRound: this.turnsInRound,
+      upNext: this.phase === "turnEnd" ? this.upNext : null,
       describerId: this.describerId,
       category: live ? this.secret!.category : null,
       masked: live
@@ -499,9 +486,9 @@ export class Room {
       clues: this.clues,
       chat: this.chat.filter((m) => !m.to || m.to.has(playerId)).map(({ to: _to, ...m }) => m),
       myPoints: live && this.players.get(playerId)?.hasGuessed ? this.deltas.get(playerId)?.points ?? null : null,
-      totalSeconds: this.settings.roundSeconds,
+      totalSeconds: this.settings.turnSeconds,
       deadline: this.deadline, serverNow: Date.now(),
-      result: this.phase === "roundEnd" ? this.result : null,
+      result: this.phase === "turnEnd" ? this.result : null,
     };
   }
 }

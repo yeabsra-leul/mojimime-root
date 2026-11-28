@@ -10,20 +10,22 @@
 Run against a live server; see the comments in `server/package.json` for the env each one needs
 (`GRACE_MS`, `EMPTY_ROOM_MS`, `IDLE_ROOM_MS` shorten the timers for the disconnect / cleanup tests).
 `npm run check:phrases` validates 100+ unique phrases per category in every language; `npm run check:match` covers guess
-normalisation. `npm run test:lang` plays an Amharic round and an English one.
-`npm run test:clue` covers the clue validator (`shared/clue.ts`), `npm run test:rounds` the round / break views and `npm run test:close` close-guess detection
+normalisation. `npm run test:lang` plays an Amharic turn and an English one.
+`npm run test:clue` covers the clue validator (`shared/clue.ts`), `npm run test:turns` rounds, turns and the break views and `npm run test:close` close-guess detection
 (it starts its own server on port 4020); the others need no server.
 
 ## Public games ("Play") and private rooms
-A **round** is one describer's turn. A **cycle** is everyone describing once. A game is **3 cycles** by default (a
-private room's host can pick 1-3), and the game header shows both, e.g. "Round 2/9, Cycle 1/3".
+A **turn** is one player describing. A **round** is everyone describing once. A game is **3 rounds** by default (a
+private room's host can pick 1-3). The game header shows "Round 2/3" and, smaller, "Turn 3/4": the turn within that
+round, out of its describers. That number is set when the round starts; a player who leaves before their turn lowers
+it, and someone joining a public game mid-round describes from the next round.
 
 - **Create private room**: a host, settings and a 4-letter code, as before. Never matched into.
 - **Play**: the server picks the public room with the most connected players that has a free seat (10 max), or
-  opens one. No host; 3 cycles, 60s rounds, all categories, English. The game starts
-  `PUBLIC_START_COUNTDOWN_S` seconds (default 5) after `MIN_PUBLIC_PLAYERS` (default 3) are connected. Joining
+  opens one. No host; 3 rounds, 60s turns, all categories, English. The game starts
+  `PUBLIC_START_COUNTDOWN_S` seconds (default 5) after `MIN_PUBLIC_PLAYERS` (default 2) are connected. Joining
   during the countdown doesn't reset it; dropping below the minimum cancels it. People can join mid-game: they guess at once and describe from
-  the next cycle. The podium shows for 10s, then the room waits for the next game.
+  the next round. The podium shows for 10s, then the room waits for the next game.
 - The home screen's "players online" counts public games only.
 - Public names have links and control characters removed, and names and chat go through a **basic English word
   filter** (`server/src/blocklist.ts`). It is easy to get around and is not a substitute for reporting, blocking or

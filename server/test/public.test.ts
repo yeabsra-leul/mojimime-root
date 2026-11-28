@@ -56,13 +56,13 @@ describe("public games", () => {
   before(async () => {
     server = await startServer(PORT, {
       PUBLIC_START_COUNTDOWN_S: String(COUNTDOWN / 1000), PUBLIC_PODIUM_MS: String(PODIUM), GRACE_MS: String(GRACE),
-      CHOOSING_MS: "4000", ROUND_END_MS: "400", MATCHES_PER_MIN: "1000", CREATES_PER_MIN: "1000", JOINS_PER_MIN: "1000",
+      CHOOSING_MS: "4000", TURN_END_MS: "400", MATCHES_PER_MIN: "1000", CREATES_PER_MIN: "1000", JOINS_PER_MIN: "1000",
     });
   });
   afterEach(closeAll); // even after a failure, so one test's players are never matched into the next
   after(() => { server.kill(); });
 
-  /** Three players matched together, waited through the countdown. */
+  /** Three players matched together (the third joins during the countdown), waited until the game starts. */
   async function startedGame() {
     const three = [player(), player(), player()];
     for (const [i, c] of three.entries()) assert.equal((await c.play(`P${i + 1}`)).ok, true);
@@ -70,34 +70,36 @@ describe("public games", () => {
     return three;
   }
 
-  /** Plays the current round to its end: the describer picks, then every guesser answers correctly. */
-  async function playRound(all: Client[]) {
+  /** Plays the current turn to its end: the describer picks, then every guesser answers correctly. */
+  async function playTurn(all: Client[]) {
     const describer = all.find((c) => c.view.meId === c.view.describerId)!;
     if (describer.view.phase === "choosing") describer.socket.emit("phrase:choose", 0);
-    await until("round", () => all.every((c) => c.view.phase === "round"));
+    await until("turn", () => all.every((c) => c.view.phase === "turn"));
     for (const c of all) {
       if (c !== describer && !c.view.players.find((p: any) => p.id === c.view.meId).hasGuessed) c.socket.emit("guess:send", describer.view.phrase);
     }
-    await until("round end", () => all.every((c) => c.view.phase === "roundEnd"));
+    await until("turn end", () => all.every((c) => c.view.phase === "turnEnd"));
     return describer.view.meId as string;
   }
 
   test("two players pressing Play land in the same public room, with no host and fixed settings", async () => {
     const [a, b] = [player(), player()];
     const first = await a.play("Ann");
+    await until("seen", () => !!a.view);
+    assert.equal(a.view.minPlayers, 2);
+    assert.equal(a.view.deadline, null, "no countdown below the minimum");
     const second = await b.play("Bob");
     assert.equal(first.code, second.code);
     await until("both seen", () => a.view.players.length === 2);
     assert.equal(a.view.isPublic, true);
     assert.equal(a.view.phase, "lobby");
-    assert.equal(a.view.minPlayers, 3);
-    assert.equal(a.view.deadline, null, "no countdown below the minimum");
+    assert.ok(a.view.deadline, "the second player starts the countdown");
     assert.deepEqual(a.view.players.map((p: any) => p.isHost), [false, false]);
-    assert.deepEqual(a.view.settings, { cycles: 3, roundSeconds: 60, categories: ["movies", "songs", "countries", "food", "animals"], language: "en" });
-    a.socket.emit("room:settings", { ...a.view.settings, cycles: 1, roundSeconds: 90 });
+    assert.deepEqual(a.view.settings, { rounds: 3, turnSeconds: 60, categories: ["movies", "songs", "countries", "food", "animals"], language: "en" });
+    a.socket.emit("room:settings", { ...a.view.settings, rounds: 1, turnSeconds: 90 });
     a.socket.emit("game:start");
     await wait(300);
-    assert.equal(a.view.settings.roundSeconds, 60, "nobody can change settings");
+    assert.equal(a.view.settings.turnSeconds, 60, "nobody can change settings");
     assert.equal(a.view.phase, "lobby", "nobody can start it by hand");
   });
 
@@ -143,97 +145,101 @@ describe("public games", () => {
   });
 
   test("the countdown carries a server timestamp, cancels below the minimum and restarts", async () => {
-    const [a, b, c] = [player(), player(), player()];
-    await a.play(); await b.play();
+    const [a, b] = [player(), player()];
+    await a.play();
     const before = Date.now();
-    const third = await c.play("Cy");
+    const second = await b.play("Bob");
     await until("countdown", () => !!a.view.deadline);
     const first = a.view.deadline;
     assert.ok(Math.abs(first - before - COUNTDOWN) < 500, "deadline is now + countdown");
-    c.socket.disconnect();
+    b.socket.disconnect();
     await until("cancelled", () => a.view.deadline === null);
     await wait(COUNTDOWN + 400);
     assert.equal(a.view.phase, "lobby", "a cancelled countdown never fires");
     const again = player();
-    assert.equal((await again.play()).code, third.code);
+    assert.equal((await again.play()).code, second.code);
     await until("restarted", () => !!a.view.deadline);
     assert.ok(a.view.deadline > first + COUNTDOWN, "a fresh countdown, not the old one");
     await until("starts", () => a.view.phase === "choosing");
   });
 
   test("the countdown length is the configured one, and a join during it doesn't reset it", async () => {
-    const three = [player(), player(), player()];
-    for (const c of three) await c.play();
-    await until("countdown", () => !!three[0].view.deadline);
-    const { deadline, serverNow, startCountdownSeconds } = three[0].view;
+    const two = [player(), player()];
+    for (const c of two) await c.play();
+    await until("countdown", () => !!two[0].view.deadline);
+    const { deadline, serverNow, startCountdownSeconds } = two[0].view;
     assert.equal(startCountdownSeconds, COUNTDOWN / 1000);
     assert.ok(Math.abs(deadline - serverNow - COUNTDOWN) < 300, `${deadline - serverNow}ms left`);
 
     await wait(COUNTDOWN / 2);
-    const fourth = player();
-    await fourth.play("Dee");
-    await until("fourth seen", () => three[0].view.players.length === 4);
-    assert.equal(fourth.view.phase, "lobby");
-    assert.equal(three[0].view.deadline, deadline, "same deadline");
+    const third = player();
+    await third.play("Cy");
+    await until("third seen", () => two[0].view.players.length === 3);
+    assert.equal(third.view.phase, "lobby");
+    assert.equal(two[0].view.deadline, deadline, "same deadline");
 
-    await until("start", () => fourth.view.phase === "choosing", COUNTDOWN);
+    await until("start", () => third.view.phase === "choosing", COUNTDOWN);
     assert.ok(Date.now() >= deadline - 100 && Date.now() < deadline + 700, "starts on the original deadline");
-    assert.equal(fourth.view.totalRounds, 12, "in the first cycle: 4 players x 3 cycles");
+    assert.equal(third.view.roundNo, 1);
+    assert.equal(third.view.turnsInRound, 3, "joined before the first round began");
   });
 
   test("leaving below the minimum cancels the countdown", async () => {
-    const three = [player(), player(), player()];
-    for (const c of three) await c.play();
-    await until("countdown", () => !!three[0].view.deadline);
-    three[2].socket.emit("room:leave");
-    await until("cancelled", () => three[0].view.deadline === null);
+    const two = [player(), player()];
+    for (const c of two) await c.play();
+    await until("countdown", () => !!two[0].view.deadline);
+    two[1].socket.emit("room:leave");
+    await until("cancelled", () => two[0].view.deadline === null);
     await wait(COUNTDOWN + 400);
-    assert.equal(three[0].view.phase, "lobby");
-    assert.equal(three[0].view.players.length, 2);
+    assert.equal(two[0].view.phase, "lobby");
+    assert.equal(two[0].view.players.length, 1);
   });
 
-  test("late join mid-round: guesser with 0 points now, describer from the next cycle; phrase stays secret", async () => {
+  test("late join mid-turn: guesser with 0 points now, describer from the next round; phrase stays secret", async () => {
     const three = await startedGame();
     const describer = three.find((c) => c.view.meId === c.view.describerId)!;
     const phrase: string = describer.view.choices[0].phrase;
     const secrets = new Set<string>(describer.view.choices.map((c: any) => c.phrase));
     describer.socket.emit("phrase:choose", 0);
-    await until("round", () => three.every((c) => c.view.phase === "round"));
+    await until("turn", () => three.every((c) => c.view.phase === "turn"));
 
     const late = player();
     await late.play("Late");
-    await until("late joiner sees the round", () => late.view?.phase === "round");
+    await until("late joiner sees the turn", () => late.view?.phase === "turn");
     const me = () => late.view.players.find((p: any) => p.id === late.view.meId);
     assert.equal(me().score, 0);
     assert.notEqual(late.view.describerId, late.view.meId);
     assert.equal(late.view.phrase, null);
     assert.equal(late.view.choices, null);
     assert.ok(late.view.masked.flat().some((x: any) => x.hidden));
-    assert.equal(late.view.totalRounds, 11, "3 in the first cycle, then 4 in each of the other two");
+    assert.deepEqual([late.view.roundNo, late.view.turnNo, late.view.turnsInRound], [1, 1, 3], "the round in progress keeps its 3 turns");
 
     late.socket.emit("guess:send", phrase);
     await until("late joiner scores", () => me().score >= 100);
     const all = [...three, late];
-    const describers = [await playRound(all)];
-    for (let round = 2; round <= 11; round++) {
-      await until(`round ${round}`, () => all.every((c) => c.view.phase === "choosing" && c.view.roundNo === round));
+    const describers = [await playTurn(all)];
+    for (let turn = 2; turn <= 11; turn++) {
+      // turns 1-3 make up round 1; the late joiner makes rounds 2 and 3 four turns each
+      const expected = turn <= 3 ? [1, turn, 3] : turn <= 7 ? [2, turn - 3, 4] : [3, turn - 7, 4];
+      await until(`turn ${turn}`, () => all.every((c) => c.view.phase === "choosing" && c.view.roundNo === expected[0] && c.view.turnNo === expected[1]));
       for (const c of all) if (c.view.meId === c.view.describerId) c.view.choices.forEach((x: any) => secrets.add(x.phrase));
-      assert.equal(all[0].view.cycleNo, round <= 3 ? 1 : round <= 7 ? 2 : 3);
-      describers.push(await playRound(all));
+      assert.equal(all[0].view.turnsInRound, expected[2]);
+      describers.push(await playTurn(all));
+      assert.equal(all[0].view.upNext, turn === 11 ? "final" : turn === 3 || turn === 7 ? "round" : "turn");
     }
     assert.equal(new Set(describers.slice(0, 3)).size, 3);
-    assert.ok(!describers.slice(0, 3).includes(late.view.meId), "not in the cycle they joined");
-    for (const cycle of [describers.slice(3, 7), describers.slice(7)]) {
-      assert.equal(new Set(cycle).size, 4);
-      assert.ok(cycle.includes(late.view.meId), "describes from the next cycle on");
+    assert.ok(!describers.slice(0, 3).includes(late.view.meId), "not in the round they joined");
+    for (const round of [describers.slice(3, 7), describers.slice(7)]) {
+      assert.equal(new Set(round).size, 4);
+      assert.ok(round.includes(late.view.meId), "describes from the next round on");
     }
 
     // every payload any player got while not describing and not yet right, over the whole game
     let checked = 0;
     for (const c of all) {
       for (const v of c.views) {
-        if ((v.phase !== "choosing" && v.phase !== "round") || v.meId === v.describerId) continue;
-        if (v.phase === "round" && v.players.find((p: any) => p.id === v.meId).hasGuessed) continue; // they're told
+        if ((v.phase !== "choosing" && v.phase !== "turn") || v.meId === v.describerId) continue;
+        if (v.phase === "turn" && v.players.find((p: any) => p.id === v.meId).hasGuessed) continue; // they're told
         checked++;
         assert.equal(v.phrase, null);
         assert.equal(v.choices, null);
@@ -262,7 +268,7 @@ describe("public games", () => {
       const [a, b, c] = await startedGame();
       const describer = [a, b, c].find((x) => x.view.meId === x.view.describerId)!;
       describer.socket.emit("phrase:choose", 0);
-      await until("round", () => a.view.phase === "round");
+      await until("turn", () => a.view.phase === "turn");
       const stays = [a, b, c].find((x) => x !== describer)!;
       stays.socket.emit("guess:send", describer.view.phrase);
       await wait(200);
@@ -324,18 +330,31 @@ describe("matchmaking limits", () => {
   });
 });
 
-describe("countdown setting", () => {
-  test("defaults to 5 seconds", async (t) => {
+describe("default settings", () => {
+  test("two players: Play, a 5 second countdown, the game, and back to waiting when one leaves", async (t) => {
     const server = await startServer(4052, {});
-    const people = [client(4052), client(4052), client(4052)];
-    t.after(() => { people.forEach((c) => c.socket.disconnect()); server.kill(); });
-    for (const c of people) await c.play();
-    await until("countdown", () => !!people[0].view?.deadline);
-    assert.equal(people[0].view.startCountdownSeconds, 5);
-    assert.ok(Math.abs(people[0].view.deadline - people[0].view.serverNow - 5000) < 300);
+    const [ann, bob] = [client(4052), client(4052)];
+    t.after(() => { ann.socket.disconnect(); bob.socket.disconnect(); server.kill(); });
+
+    const first = await ann.play("Ann");
+    await until("waiting", () => ann.view?.phase === "lobby");
+    assert.equal(ann.view.minPlayers, 2);
+    assert.equal(ann.view.deadline, null, "one player: still waiting");
+
+    assert.equal((await bob.play("Bob")).code, first.code);
+    await until("countdown", () => !!ann.view.deadline);
+    assert.equal(ann.view.startCountdownSeconds, 5);
+    assert.ok(Math.abs(ann.view.deadline - ann.view.serverNow - 5000) < 300);
     const began = Date.now();
-    await until("start", () => people[0].view.phase === "choosing", 7000);
+    await until("start", () => ann.view.phase === "choosing" && bob.view.phase === "choosing", 7000);
     assert.ok(Date.now() - began > 4500 && Date.now() - began < 5800);
+    assert.equal(ann.view.turnsInRound, 2);
+
+    bob.socket.emit("room:leave");
+    await until("back to waiting", () => ann.view.phase === "lobby", 2000);
+    assert.equal(ann.view.players.length, 1);
+    assert.equal(ann.view.deadline, null);
+    assert.equal(ann.view.players[0].score, 0);
   });
 
   test("a bad value stops the server", async () => {

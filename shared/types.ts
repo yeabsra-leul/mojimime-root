@@ -26,8 +26,8 @@ export const MAX_PLAYERS = 10;
 export const ROOM_CODE_LENGTH = 4;
 
 export interface Settings {
-  cycles: 1 | 2 | 3;
-  roundSeconds: number; // 45 | 60 | 90
+  rounds: 1 | 2 | 3;
+  turnSeconds: number; // 45 | 60 | 90
   categories: Category[];
   /** Phrase language id (a file name in server/src/phrases). UI text stays English. */
   language: string;
@@ -40,8 +40,8 @@ export interface LanguageInfo {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  cycles: 3,
-  roundSeconds: 60,
+  rounds: 3,
+  turnSeconds: 60,
   categories: ["movies", "songs", "countries", "food", "animals"],
   language: "en",
 };
@@ -54,10 +54,10 @@ export interface PlayerPublic {
   score: number;
   connected: boolean;
   isHost: boolean;
-  hasGuessed: boolean; // this round
+  hasGuessed: boolean; // this turn
 }
 
-export type Phase = "lobby" | "choosing" | "round" | "roundEnd" | "final";
+export type Phase = "lobby" | "choosing" | "turn" | "turnEnd" | "final";
 
 export interface Clue {
   id: string;
@@ -74,19 +74,19 @@ export interface ChatMessage {
   guessedOnly?: boolean;
 }
 
-export interface RoundDelta {
+export interface TurnDelta {
   playerId: string;
   points: number;
   role: "describer" | "guesser";
   guessed: boolean;
 }
 
-export interface RoundResult {
+export interface TurnResult {
   phrase: string;
   category: Category;
   clues: Clue[];
-  deltas: RoundDelta[];
-  /** Round was cut short (describer left). */
+  deltas: TurnDelta[];
+  /** Turn was cut short (describer left). */
   skipped?: boolean;
 }
 

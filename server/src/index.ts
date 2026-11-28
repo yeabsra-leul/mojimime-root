@@ -210,7 +210,7 @@ io.on("connection", (socket) => {
   socket.on("game:start", () => { const c = ctx(); if (c) { c.room.activity(); c.room.start(c.playerId); } });
   socket.on("game:again", () => { const c = ctx(); if (c) { c.room.activity(); c.room.playAgain(c.playerId); } });
   socket.on("phrase:choose", (i) => { const c = ctx(); if (c && Number.isInteger(i)) { c.room.activity(); c.room.choose(c.playerId, i); } });
-  socket.on("round:next", () => { const c = ctx(); if (c) { c.room.activity(); c.room.skipWait(c.playerId); } });
+  socket.on("turn:next", () => { const c = ctx(); if (c) { c.room.activity(); c.room.skipWait(c.playerId); } });
   socket.on("guess:send", (t) => {
     const c = ctx();
     if (!c || typeof t !== "string") return;

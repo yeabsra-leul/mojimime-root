@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import type { ChatMessage, Clue, MaskedChar, PlayerPublic, RoundResult } from "@shared/types";
+import type { ChatMessage, Clue, MaskedChar, PlayerPublic, TurnResult } from "@shared/types";
 import { AdSlot, Avatar, Card, CountUp, LeaveButton, RoundChip, fireConfetti, spring, useVisualViewportHeight } from "@/components/ui";
 import { EmojiPicker } from "@/components/EmojiPicker";
 import { splitEmojis } from "@/lib/emoji-utils";
@@ -25,18 +25,20 @@ export interface GameProps {
   secondsLeft: number;
   totalSeconds: number;
   roundNo: number;
-  totalRounds: number;
-  cycleNo: number;
-  cycles: number;
+  rounds: number;
+  turnNo: number;
+  turnsInRound: number;
+  /** What follows the break; null while the turn is live. */
+  upNext: "turn" | "round" | "final" | null;
   clues: Clue[];
   chat: ChatMessage[];
   /** Ids of this player's own guesses that were close. */
   closeIds: ReadonlySet<string>;
   /** Points this player earned by guessing, once they have. */
   myPoints: number | null;
-  /** Set during the break between rounds; null while the round is live. */
-  result: RoundResult | null;
-  /** Seconds until the next round, from the server's deadline. */
+  /** Set during the break between turns; null while the turn is live. */
+  result: TurnResult | null;
+  /** Seconds until the next turn, from the server's deadline. */
   nextIn: number;
   isHost: boolean;
   onSkip: () => void;
@@ -60,8 +62,8 @@ export function Game(p: GameProps) {
         {/* Ads only in the break. A button-free score row above and the banner's text below keep it clear of taps. */}
         {over && <AdPanel />}
         <Board clues={p.clues} describing={describing}
-          overlay={over && <RoundBanner result={over} lang={p.lang} players={p.players} meId={p.meId} nextIn={p.nextIn}
-            last={p.roundNo >= p.totalRounds} isHost={p.isHost} onSkip={p.onSkip} />} />
+          overlay={over && <TurnBanner result={over} lang={p.lang} players={p.players} meId={p.meId} nextIn={p.nextIn}
+            upNext={p.upNext} roundNo={p.roundNo} rounds={p.rounds} isHost={p.isHost} onSkip={p.onSkip} />} />
         {describing && !over
           ? <ComposePane chat={p.chat} players={p.players} banned={p.banned} onSend={p.onSendClue} />
           : <div className="lg:hidden"><ChatPanel {...p} guessed={me.hasGuessed} compact /></div>}
@@ -75,8 +77,8 @@ export function Game(p: GameProps) {
   );
 }
 
-/* ---------- merged header: round + timer + phrase ---------- */
-function Header({ role, phrase, masked, lang, wideGlyphs, category, players, describerId, roundNo, totalRounds, cycleNo, cycles, secondsLeft, totalSeconds, result, onLeave }: GameProps) {
+/* ---------- merged header: round and turn + timer + phrase ---------- */
+function Header({ role, phrase, masked, lang, wideGlyphs, category, players, describerId, roundNo, rounds, turnNo, turnsInRound, secondsLeft, totalSeconds, result, onLeave }: GameProps) {
   const describer = players.find((x) => x.id === describerId);
   const over = !!result;
   const low = !over && secondsLeft <= 15;
@@ -92,8 +94,8 @@ function Header({ role, phrase, masked, lang, wideGlyphs, category, players, des
     <Card className={`relative shrink-0 overflow-hidden px-3 pt-2.5 text-center ${over ? "pb-2" : "pb-4"}`} style={mine ? { background: "#FFD23F" } : undefined}>
       <div className={`flex items-center justify-between gap-2 ${over ? "lg:mb-2" : "mb-2"}`}>
         <LeaveButton onClick={onLeave} />
-        <RoundChip roundNo={roundNo} totalRounds={totalRounds} cycleNo={cycleNo} cycles={cycles} />
-        {over ? <span className="chip whitespace-nowrap !bg-success text-sm">Round over</span> : <motion.div
+        <RoundChip roundNo={roundNo} rounds={rounds} turnNo={turnNo} turnsInRound={turnsInRound} />
+        {over ? <span className="chip whitespace-nowrap !bg-success text-sm max-[359px]:!px-1.5 max-[359px]:!text-xs">Turn over</span> : <motion.div
           animate={low ? { scale: [1, 1.12, 1], rotate: [-2, 2, -2] } : { scale: 1, rotate: 0 }}
           transition={low ? { duration: 0.8, repeat: Infinity } : { duration: 0.2 }}
           className="flex items-center gap-1 rounded-full border-[3px] border-black px-2.5 py-0 font-display text-xl"
@@ -287,9 +289,9 @@ function Board({ clues, describing, overlay }: { clues: Clue[]; describing: bool
   );
 }
 
-/* ---------- between rounds ---------- */
-function RoundBanner({ result, lang, players, meId, nextIn, last, isHost, onSkip }: {
-  result: RoundResult; lang: string; players: PlayerPublic[]; meId: string; nextIn: number; last: boolean; isHost: boolean; onSkip: () => void;
+/* ---------- between turns ---------- */
+function TurnBanner({ result, lang, players, meId, nextIn, upNext, roundNo, rounds, isHost, onSkip }: {
+  result: TurnResult; lang: string; players: PlayerPublic[]; meId: string; nextIn: number; upNext: GameProps["upNext"]; roundNo: number; rounds: number; isHost: boolean; onSkip: () => void;
 }) {
   const anyGuessed = result.deltas.some((d) => d.guessed);
   useEffect(() => { if (anyGuessed && !result.skipped) fireConfetti({ x: 0.5, y: 0.35 }); }, [anyGuessed, result.skipped]);
@@ -304,7 +306,7 @@ function RoundBanner({ result, lang, players, meId, nextIn, last, isHost, onSkip
     <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} transition={spring} role="status"
       className="absolute inset-0 z-10 flex flex-col bg-primary text-center">
       <div className="scroll-chunky flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto p-2">
-        {result.skipped && <div className="rounded-xl border-[3px] border-black bg-danger px-3 py-0.5 text-sm font-bold">The describer left — round skipped</div>}
+        {result.skipped && <div className="rounded-xl border-[3px] border-black bg-danger px-3 py-0.5 text-sm font-bold">The describer left — turn skipped</div>}
         <div className="text-xs font-bold uppercase tracking-widest opacity-70">The phrase was</div>
         <div lang={lang} className="font-display text-3xl leading-tight lg:text-5xl">{result.phrase}</div>
         <div className="font-display text-2xl">
@@ -321,12 +323,14 @@ function RoundBanner({ result, lang, players, meId, nextIn, last, isHost, onSkip
             </li>
           ))}
         </ul>
-        <div className="emoji flex flex-wrap justify-center gap-x-3 text-2xl leading-tight opacity-80" aria-label="Clues from this round">
+        <div className="emoji flex flex-wrap justify-center gap-x-3 text-2xl leading-tight opacity-80" aria-label="Clues from this turn">
           {result.clues.map((c) => <span key={c.id}>{c.emojis}</span>)}
         </div>
       </div>
       <div className="flex shrink-0 items-center justify-center gap-3 border-t-[3px] border-black bg-paper px-2 py-1.5">
-        <span className="font-bold">{last ? "Final results" : "Next round"} in <span className="font-display text-xl tabular-nums">{nextIn}</span></span>
+        <span className={upNext === "round" ? "rounded-xl border-[3px] border-black bg-accent px-2.5 font-bold" : "font-bold"}>
+          {upNext === "round" ? `Round ${roundNo + 1} of ${rounds} starting` : upNext === "final" ? "Final results" : "Next turn"} in <span className="font-display text-xl tabular-nums">{nextIn}</span>
+        </span>
         {isHost && <button className="btn btn-sm btn-success" onClick={onSkip}>Skip ➤</button>}
       </div>
     </motion.div>
@@ -336,7 +340,7 @@ function RoundBanner({ result, lang, players, meId, nextIn, last, isHost, onSkip
 function AdPanel() {
   return (
     <aside className="shrink-0" aria-label="Advertisement">
-      <AdSlot size="320×100 — between rounds" />
+      <AdSlot size="320×100 — between turns" />
     </aside>
   );
 }
@@ -352,7 +356,7 @@ function ChatPanel({ chat, players, meId, closeIds, guessed, onGuess, role, resu
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.scrollTo({ top: ref.current.scrollHeight }); }, [chat.length]);
   const byId = (id?: string) => players.find((x) => x.id === id);
-  const insider = guessed && !result; // got it, round still on: private chat
+  const insider = guessed && !result; // got it, turn still on: private chat
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const t = text.trim();
@@ -388,13 +392,13 @@ function ChatPanel({ chat, players, meId, closeIds, guessed, onGuess, role, resu
       {role === "guesser" ? (
         <form onSubmit={submit} className="flex gap-2 border-t-[3px] border-black bg-paper p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           <input className="field" value={text} onChange={(e) => setText(e.target.value)} disabled={!!result}
-            placeholder={result ? "Round over" : insider ? "Chat with solvers…" : "Type your guess…"}
+            placeholder={result ? "Turn over" : insider ? "Chat with solvers…" : "Type your guess…"}
             aria-label={insider ? "Message to players who got it" : "Your guess"} aria-describedby={insider ? "private-chat-note" : undefined}
             autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send" maxLength={60} />
           <button className="btn btn-success shrink-0 !px-5" disabled={!!result || !text.trim()}>{insider ? "Send" : "Guess"}</button>
         </form>
       ) : (
-        <div className="border-t-[3px] border-black bg-paper px-3 py-1.5 text-center text-sm font-bold opacity-70">{result ? "Round over — next one is on its way" : "👀 Guesses show up here — no peeking at the answer, you wrote it!"}</div>
+        <div className="border-t-[3px] border-black bg-paper px-3 py-1.5 text-center text-sm font-bold opacity-70">{result ? "Turn over — next one is on its way" : "👀 Guesses show up here — no peeking at the answer, you wrote it!"}</div>
       )}
     </div>
   );

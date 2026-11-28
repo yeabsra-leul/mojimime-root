@@ -3,12 +3,12 @@ const n = (k: string, d: number) => (process.env[k] ? Number(process.env[k]) : d
 
 export const CFG = {
   choosingMs: n("CHOOSING_MS", 15_000), // describer has this long to pick before auto-pick
-  roundEndMs: n("ROUND_END_MS", 8_000),
+  turnEndMs: n("TURN_END_MS", 8_000),
   graceMs: n("GRACE_MS", 10_000), // in a game: how long a dropped player may reconnect before consequences
   lobbyGraceMs: n("LOBBY_GRACE_MS", 3 * 60_000), // in the lobby (host may background the tab to share the link)
   emptyRoomMs: n("EMPTY_ROOM_MS", 10 * 60_000), // no connected players
   idleRoomMs: n("IDLE_ROOM_MS", 30 * 60_000), // no player actions
-  minPublicPlayers: n("MIN_PUBLIC_PLAYERS", 3), // connected players needed to auto-start a public game
+  minPublicPlayers: n("MIN_PUBLIC_PLAYERS", 2), // connected players needed to auto-start a public game
   publicStartCountdownS: n("PUBLIC_START_COUNTDOWN_S", 5), // from reaching the minimum to the game starting
   publicPodiumMs: n("PUBLIC_PODIUM_MS", 10_000), // then back to the waiting lobby
 };

@@ -98,12 +98,12 @@ export function useVisualViewportHeight() {
   }, []);
 }
 
-/** "Round 2/9" over "Cycle 1/3": the header's position in the game, in the lobby's wording. */
-export function RoundChip({ roundNo, totalRounds, cycleNo, cycles }: { roundNo: number; totalRounds: number; cycleNo: number; cycles: number }) {
+/** "Round 2/3", then smaller "Turn 3/4": where the game is. Stacked on phones, where side by side doesn't fit. */
+export function RoundChip({ roundNo, rounds, turnNo, turnsInRound }: { roundNo: number; rounds: number; turnNo: number; turnsInRound: number }) {
   return (
-    <span className="chip !flex-col !gap-0 whitespace-nowrap !rounded-2xl !bg-white !py-0 text-sm leading-tight">
-      <span>Round {roundNo}/{totalRounds}</span>
-      <span className="text-xs opacity-60">Cycle {cycleNo}/{cycles}</span>
+    <span className="chip !flex-col !gap-0 whitespace-nowrap !rounded-2xl !bg-white !py-0 text-sm leading-tight sm:!flex-row sm:!items-baseline sm:!gap-1.5">
+      <span>Round {roundNo}/{rounds}</span>
+      <span className="text-xs opacity-60">Turn {turnNo}/{turnsInRound}</span>
     </span>
   );
 }

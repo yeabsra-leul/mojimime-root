@@ -11,7 +11,7 @@
     "check:match": "tsx src/match.check.ts",
     "report:bans": "tsx src/bans.report.ts",
     "test:clue": "tsx --test test/clue.test.ts",
-    "test:rounds": "tsx --test test/rounds.test.ts",
+    "test:turns": "tsx --test test/turns.test.ts",
     "test:close": "tsx --test test/close.test.ts",
     "test:lang": "tsx --test test/lang.test.ts",
     "test:gating": "tsx --test test/gating.test.ts",

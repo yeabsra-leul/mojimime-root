@@ -4,15 +4,15 @@ import { CATEGORIES, type PlayerPublic } from "@shared/types";
 import type { PhraseChoice } from "@shared/events";
 import { Avatar, Card, LeaveButton, spring } from "@/components/ui";
 
-export function Choosing({ choices, lang, describer, secondsLeft, roundNo, totalRounds, cycleNo, cycles, onChoose, onLeave }: {
-  choices: PhraseChoice[] | null; lang: string; describer?: PlayerPublic; secondsLeft: number; roundNo: number; totalRounds: number; cycleNo: number; cycles: number;
+export function Choosing({ choices, lang, describer, secondsLeft, roundNo, rounds, turnNo, turnsInRound, onChoose, onLeave }: {
+  choices: PhraseChoice[] | null; lang: string; describer?: PlayerPublic; secondsLeft: number; roundNo: number; rounds: number; turnNo: number; turnsInRound: number;
   onChoose: (i: number) => void; onLeave: () => void;
 }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 pb-8 pt-3">
       <header className="flex"><LeaveButton onClick={onLeave} /></header>
       <div className="flex flex-1 flex-col justify-center gap-4 py-4">
-      <p className="text-center font-display text-xl text-white [text-shadow:2px_2px_0_#000]">Round {roundNo}/{totalRounds} · Cycle {cycleNo}/{cycles}</p>
+      <p className="text-center font-display text-xl text-white [text-shadow:2px_2px_0_#000]">Round {roundNo}/{rounds} <span className="text-base opacity-80">· Turn {turnNo}/{turnsInRound}</span></p>
       {choices ? (
         <>
           <h2 className="text-center text-4xl text-white [text-shadow:3px_3px_0_#000]">Your turn! Pick a phrase</h2>

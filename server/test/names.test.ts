@@ -42,7 +42,7 @@ test("public rooms moderate names and chat; private rooms are unchanged", () => 
     const [a, b] = ["shit www.x.com", "Bob"].map((n) => room.addPlayer(n, "😎", n));
     assert.ok(typeof a !== "string" && typeof b !== "string");
     assert.equal(a.name, isPublic ? "Player" : "shit www.x.com");
-    room.phase = "round";
+    room.phase = "turn";
     room.describerId = b.id;
     room.secret = { phrase: "Tiger", category: "animals" };
     room.guess(a.id, "shit");

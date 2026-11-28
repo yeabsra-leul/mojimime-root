@@ -3,7 +3,7 @@ const a = mk(4002), b = mk(4002);
 const r = await emit(a, "room:create", { name: "Ann", avatar: "😎" });
 await emit(b, "room:join", { code: r.code, name: "Bob", avatar: "🐱" });
 await wait(1500);
-a.emit("room:settings", { cycles: 2, roundSeconds: 60, categories: ["food"] }); // activity resets idle clock
+a.emit("room:settings", { rounds: 2, turnSeconds: 60, categories: ["food"] }); // activity resets idle clock
 await wait(2000);
 ok(!a.closed, "room alive 2s after last action (idle limit 3s)");
 const t = await until(() => a.closed && b.closed, 4000);

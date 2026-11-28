@@ -57,7 +57,7 @@ describe("matching a clue", () => {
   test("parts of a banned sequence are fine on their own", () => assert.ok(!banned("Polar Bear", "🐻❄️")));
 });
 
-/** A room mid-round on a chosen phrase. Player 0 describes. */
+/** A room mid-turn on a chosen phrase. Player 0 describes. */
 function playing(phrase: string) {
   const room = new Room("TEST", () => {});
   const players = ["A", "B", "C"].map((n, i) => room.addPlayer(n, "😎", `s${i}`) as Exclude<ReturnType<Room["addPlayer"]>, string>);
@@ -68,7 +68,7 @@ function playing(phrase: string) {
   return { room, players, send };
 }
 
-describe("in a round", () => {
+describe("in a turn", () => {
   test("the server rejects the clue and says which emoji", () => {
     const { room, send } = playing("Pizza");
     for (const clue of ["🍕", "🧀🍕🔥", "🍕️", "🧀 🍕"]) assert.match(send(clue) ?? "", /^🍕️? can't be used for this phrase$/u, clue);
@@ -80,14 +80,14 @@ describe("in a round", () => {
     const { send } = playing("Ethiopia");
     assert.equal(send("\u{1F1EA} \u{1F1F9}"), "🇪🇹 can't be used for this phrase");
   });
-  test("only the describer's view ever has the list, and it clears after the round", () => {
+  test("only the describer's view ever has the list, and it clears after the turn", () => {
     const { room, players } = playing("Pizza");
     assert.deepEqual(room.viewFor(players[0].id).banned, ["🍕"]);
     const guessersSee = () => players.slice(1).map((p) => room.viewFor(p.id));
     for (const v of guessersSee()) { assert.equal(v.banned, null); assert.ok(!JSON.stringify(v).includes("🍕")); }
-    room.endRound();
+    room.endTurn();
     for (const p of players) assert.equal(room.viewFor(p.id).banned, null);
-    room.nextRound(); // next describer is choosing: nothing carries over
+    room.nextTurn(); // next describer is choosing: nothing carries over
     for (const p of players) assert.equal(room.viewFor(p.id).banned, null);
     assert.deepEqual(room.banned, []);
   });
@@ -125,11 +125,11 @@ describe("over the wire", () => {
     const made = await host.ask("room:create", { name: "Host", avatar: "😎" });
     await guest.ask("room:join", { code: made.code, name: "Guest", avatar: "😎" });
     // every country bans its flag, so whichever is chosen there is something to leak
-    host.socket.emit("room:settings", { cycles: 1, roundSeconds: 60, categories: ["countries"], language: "en" });
+    host.socket.emit("room:settings", { rounds: 1, turnSeconds: 60, categories: ["countries"], language: "en" });
     host.socket.emit("game:start");
     await until(() => host.view?.phase === "choosing" && !!host.view.choices);
     host.socket.emit("phrase:choose", 0);
-    await until(() => host.view.phase === "round" && guest.view?.phase === "round");
+    await until(() => host.view.phase === "turn" && guest.view?.phase === "turn");
     const banned: string[] = host.view.banned;
     assert.ok(banned.length > 0);
 

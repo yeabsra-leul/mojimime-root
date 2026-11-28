@@ -42,15 +42,15 @@ const live = (socks) => socks.filter(s => s.connected);
   const a2 = mk(P); await emit(a2, "room:join", { code, token: tokens[0], name: "", avatar: "" }); await wait(200);
   ok(a2.view.phase !== "lobby" && !a2.view.players.find(p => p.id === a2.view.meId).isHost && a2.view.players.find(p => p.id === a2.view.meId).connected, "game: returning ex-host rejoins as normal player");
 }
-// ---- e. describer disconnects while choosing -> round skipped ----
+// ---- e. describer disconnects while choosing -> turn skipped ----
 {
   const { socks, tokens } = await room(3);
   socks[0].emit("game:start"); await wait(200);
   const d = socks.find(s => s.view.meId === s.view.describerId); const others = socks.filter(s => s !== d);
   d.disconnect(); await wait(2300);
-  ok(others[0].view.phase === "choosing" && others[0].view.roundNo === 2 && others[0].view.describerId !== d.view?.meId, "choosing: describer dropped -> skipped to round 2 with a new describer");
+  ok(others[0].view.phase === "choosing" && others[0].view.turnNo === 2 && others[0].view.describerId !== d.view?.meId, "choosing: describer dropped -> skipped to turn 2 with a new describer");
 }
-// ---- f. describer disconnects mid-round -> round ends flagged skipped, earned points kept ----
+// ---- f. describer disconnects mid-turn -> turn ends flagged skipped, earned points kept ----
 {
   const { socks } = await room(3);
   socks[0].emit("game:start"); await wait(200);
@@ -59,19 +59,19 @@ const live = (socks) => socks.filter(s => s.connected);
   others[0].emit("guess:send", phrase); await wait(200);
   const earned = others[0].view.players.find(p => p.id === others[0].view.meId).score;
   d.disconnect(); await wait(2300);
-  ok(others[1].view.phase === "roundEnd" && others[1].view.result.skipped === true, "mid-round: describer dropped -> round ends, result.skipped");
-  ok(others[0].view.players.find(p => p.id === others[0].view.meId).score === earned && earned > 0, "mid-round: points already earned are kept");
+  ok(others[1].view.phase === "turnEnd" && others[1].view.result.skipped === true, "mid-turn: describer dropped -> turn ends, result.skipped");
+  ok(others[0].view.players.find(p => p.id === others[0].view.meId).score === earned && earned > 0, "mid-turn: points already earned are kept");
 }
-// ---- g. describer explicit leave mid-round is immediate ----
+// ---- g. describer explicit leave mid-turn is immediate ----
 {
   const { socks } = await room(3);
   socks[0].emit("game:start"); await wait(200);
   const d = socks.find(s => s.view.meId === s.view.describerId); const others = socks.filter(s => s !== d);
   d.emit("phrase:choose", 0); await wait(300);
   d.emit("room:leave"); await wait(250);
-  ok(others[0].view.phase === "roundEnd" && others[0].view.result.skipped && others[0].view.players.length === 2, "describer clicks Leave -> immediate skip, removed from scoreboard");
+  ok(others[0].view.phase === "turnEnd" && others[0].view.result.skipped && others[0].view.players.length === 2, "describer clicks Leave -> immediate skip, removed from scoreboard");
 }
-// ---- h. mid-game guesser dropout doesn't stall: round ends when the remaining guessers are done ----
+// ---- h. mid-game guesser dropout doesn't stall: turn ends when the remaining guessers are done ----
 {
   const { socks } = await room(3);
   socks[0].emit("game:start"); await wait(200);
@@ -79,7 +79,7 @@ const live = (socks) => socks.filter(s => s.connected);
   const phrase = d.view.choices[0].phrase; d.emit("phrase:choose", 0); await wait(300);
   g2.disconnect(); await wait(200);
   g1.emit("guess:send", phrase); await wait(300);
-  ok(g1.view.phase === "roundEnd", "guesser dropped: round ends once all *connected* guessers are right");
+  ok(g1.view.phase === "turnEnd", "guesser dropped: turn ends once all *connected* guessers are right");
 }
 // ---- i. everyone but one leaves mid-game -> podium ----
 {

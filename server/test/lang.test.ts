@@ -1,4 +1,4 @@
-// Phrase languages: an Amharic round, an English regression, and Unicode text handling. npm run test:lang
+// Phrase languages: an Amharic turn, an English regression, and Unicode text handling. npm run test:lang
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { graphemes, isHideable } from "../../shared/text";
@@ -32,7 +32,7 @@ test("all three languages are offered when enabled, English first", () => {
   assert.deepEqual(LANGUAGE_LIST.map((l) => l.id), ["en", "am", "om"]);
 });
 
-test("Amharic round: blanks, reveals, a close guess and a correct guess", () => {
+test("Amharic turn: blanks, reveals, a close guess and a correct guess", () => {
   const { room, host, bob, cy, hidden } = game("am", "ዶሮ ወጥ", "food");
   assert.deepEqual(room.viewFor(bob.id).masked!.map((word) => word.map((c) => c.ch)), [["_", "_"], ["_", "_"]], "one slot per fidel");
   assert.deepEqual(room.viewFor(host.id).masked!.map((word) => word.map((c) => c.ch).join("")), ["ዶሮ", "ወጥ"]);
@@ -67,7 +67,7 @@ test("English regression: blanks, reveals, article-free and close guesses", () =
   room.guess(bob.id, "lion king");
   assert.equal(bob.hasGuessed, true);
   room.guess(cy.id, "THE LION KING!");
-  assert.equal(room.phase, "roundEnd");
+  assert.equal(room.phase, "turnEnd");
 });
 
 test("a grapheme is one slot, even with combining marks", () => {
