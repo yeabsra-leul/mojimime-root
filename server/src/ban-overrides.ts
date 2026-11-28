@@ -20,6 +20,4 @@ export const BAN_OVERRIDES: Record<string, { add?: string[]; remove?: string[] }
   "Corn on the Cob": { add: ["🌽"] }, // "ear of corn"
   // the flag is listed under another spelling
   Turkey: { add: ["🇹🇷"] }, // "flag: Türkiye"
-  "Czech Republic": { add: ["🇨🇿"] }, // "flag: Czechia"
-  Myanmar: { add: ["🇲🇲"] }, // "flag: Myanmar (Burma)"
 };

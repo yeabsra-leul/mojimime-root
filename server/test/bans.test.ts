@@ -34,7 +34,7 @@ describe("which emojis a phrase bans", () => {
       .finally(() => { delete BAN_OVERRIDES.Pizza; });
   });
   test("every override names a real phrase", () => {
-    const phrases = new Set([...LANGUAGES.values()].flatMap((l) => Object.values(l.phrases).flat()).map(banKey));
+    const phrases = new Set([...LANGUAGES.values()].flatMap((l) => Object.values(l.phrases).flat()).map((p) => banKey(p.text)));
     assert.deepEqual(Object.keys(BAN_OVERRIDES).filter((p) => !phrases.has(banKey(p))), []);
   });
 });

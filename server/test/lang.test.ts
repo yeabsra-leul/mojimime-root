@@ -20,8 +20,8 @@ function game(language: string, phrase: string, category: Category) {
   room.updateSettings(host.id, { ...DEFAULT_SETTINGS, language });
   room.start(host.id);
   const pack = LANGUAGES.get(language)!;
-  for (const c of room.choices!) assert.ok(pack.phrases[c.category].includes(c.phrase), `${c.phrase} is not a ${language} phrase`);
-  assert.ok(pack.phrases[category].includes(phrase), "test phrase must be in the list");
+  for (const c of room.choices!) assert.ok(pack.phrases[c.category].some((p) => p.text === c.phrase), `${c.phrase} is not a ${language} phrase`);
+  assert.ok(pack.phrases[category].some((p) => p.text === phrase), "test phrase must be in the list");
   room.choices![0] = { phrase, category };
   room.choose(host.id, 0);
   const hidden = () => room.viewFor(bob.id).masked!.flat().filter((c) => c.hidden).length;
@@ -116,7 +116,7 @@ test("language is validated and locked once the game starts", () => {
 });
 
 test("lists use the right script", () => {
-  const all = (id: string) => Object.values(LANGUAGES.get(id)!.phrases).flat();
+  const all = (id: string) => Object.values(LANGUAGES.get(id)!.phrases).flat().map((p) => p.text);
   assert.deepEqual(all("am").filter((p) => graphemes(p).some((g) => isHideable(g) && !/^\p{Script=Ethiopic}/u.test(g))), []);
   assert.deepEqual(all("om").filter((p) => graphemes(p).some((g) => isHideable(g) && !/^[\p{Script=Latin}\p{N}]/u.test(g))), []);
 });

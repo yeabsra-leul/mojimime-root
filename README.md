@@ -9,7 +9,7 @@
 ## Tests (server/test)
 Run against a live server; see the comments in `server/package.json` for the env each one needs
 (`GRACE_MS`, `EMPTY_ROOM_MS`, `IDLE_ROOM_MS` shorten the timers for the disconnect / cleanup tests).
-`npm run check:phrases` validates 100+ unique phrases per category in every language; `npm run check:match` covers guess
+`npm run check:phrases` validates the phrase lists in every language (100+ unique per category, Countries 50+); `npm run check:match` covers guess
 normalisation. `npm run test:lang` plays an Amharic turn and an English one.
 `npm run test:clue` covers the clue validator (`shared/clue.ts`), `npm run test:turns` rounds, turns and the break views and `npm run test:close` close-guess detection
 (it starts its own server on port 4020); the others need no server.
@@ -41,6 +41,14 @@ That player's view (and only theirs and the describer's) carries the phrase, and
 Their chat goes only to the describer and players who had already guessed; it is never judged as a guess, and the
 usual rate limit applies. Guessers still working on it see blanks plus a word count (space-separated groups).
 `npm run test:solved` (port 4080) covers this.
+
+## Phrases and choosing
+Each phrase has a level: 1 (almost anyone knows it) or 2 (most teenagers do). The describer is offered three, at least
+two of them level 1 while unused ones remain, and may **Skip** once per turn for three new ones (the pick timer keeps
+running). [docs/phrase-audit.md](docs/phrase-audit.md) lists what was removed as too niche or too hard to hint at.
+
+The server logs one `pick` line per turn with what was offered, skipped and picked (`auto` = the timer chose), so
+phrases nobody picks can be found later. `npm run test:phrases` covers selection, Skip and the log.
 
 ## Banned emojis
 The describer can't use an emoji that is the answer by itself: one whose official name (Unicode label, or CLDR /
@@ -74,7 +82,7 @@ Only English is offered by default, and the lobby shows no language selector. To
 3. Restart the server. The client needs no rebuild: the selector appears once more than one language is enabled.
 
 The server refuses to start if a listed language has no phrase file or fewer than 100 distinct phrases in any
-category. A room asking for a language that isn't enabled gets English. `npm run test:gating` covers this
+category (50 for Countries). A room asking for a language that isn't enabled gets English. `npm run test:gating` covers this
 (it starts servers on ports 4040 and 4041).
 
 Each language is one file in `server/src/phrases/` (the file name is its id; see `server/src/language-pack.ts`).

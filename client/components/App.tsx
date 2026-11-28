@@ -53,7 +53,7 @@ export function App() {
         onSettings={r.settings} onStart={r.start} onLeave={askLeave} />;
     case "choosing":
       return <Choosing choices={view.choices} lang={view.settings.language} describer={describer} secondsLeft={secs} roundNo={view.roundNo}
-        rounds={view.settings.rounds} turnNo={view.turnNo} turnsInRound={view.turnsInRound} onChoose={r.choose} onLeave={askLeave} />;
+        rounds={view.settings.rounds} turnNo={view.turnNo} turnsInRound={view.turnsInRound} onChoose={r.choose} canSkip={!!view.canSkip} onSkip={r.skipChoices} onLeave={askLeave} />;
     // one Game instance covers the live turn and the break after it, so the layout never switches
     case "turn":
     case "turnEnd": {

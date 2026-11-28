@@ -33,7 +33,7 @@ test("chat masks blocked words and leaves innocent ones alone", () => {
 });
 
 test("no English phrase is masked", () => {
-  assert.deepEqual(Object.values(en.phrases).flat().filter((p) => censor(p) !== p), []);
+  assert.deepEqual(Object.values(en.phrases).flat().map((p) => p.text).filter((p) => censor(p) !== p), []);
 });
 
 test("public rooms moderate names and chat; private rooms are unchanged", () => {

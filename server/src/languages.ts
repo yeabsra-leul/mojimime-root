@@ -1,6 +1,6 @@
 // Loads every file in ./phrases at startup (.ts under tsx, .js in the bundled build).
 import { readdirSync } from "node:fs";
-import { CATEGORIES, type LanguageInfo } from "../../shared/types";
+import { CATEGORIES, type Category, type LanguageInfo } from "../../shared/types";
 import type { LanguagePack } from "./language-pack";
 
 const dir = new URL("./phrases/", import.meta.url);
@@ -12,7 +12,8 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(ext)).sort()) {
   LANGUAGES.set(file.slice(0, -ext.length), pack.default);
 }
 
-export const MIN_PHRASES_PER_CATEGORY = 100;
+/** Countries is lower: there aren't 100 that are both familiar and easy to hint at (docs/phrase-audit.md). */
+export const minPhrases = (category: Category) => (category === "countries" ? 50 : 100);
 
 /** English plus whatever ENABLED_LANGUAGES lists. English is the fallback, so it can't be turned off. */
 export const parseEnabled = (raw: string | undefined) =>
@@ -24,8 +25,9 @@ export function languageProblems(ids: string[], packs: ReadonlyMap<string, Langu
     const pack = packs.get(id);
     if (!pack) return [`"${id}" has no phrase file (available: ${[...packs.keys()].join(", ")})`];
     return CATEGORIES.flatMap(({ id: category }) => {
-      const count = new Set(pack.phrases[category]).size;
-      return count >= MIN_PHRASES_PER_CATEGORY ? [] : [`"${id}" has ${count} ${category} phrases, needs ${MIN_PHRASES_PER_CATEGORY}`];
+      const count = new Set(pack.phrases[category].map((p) => p.text)).size;
+      const min = minPhrases(category);
+      return count >= min ? [] : [`"${id}" has ${count} ${category} phrases, needs ${min}`];
     });
   });
 }

@@ -44,6 +44,8 @@ export interface RoomView {
   banned: string[] | null;
   /** ONLY set for the describer while choosing. */
   choices: PhraseChoice[] | null;
+  /** The describer is choosing and still has this turn's Skip. */
+  canSkip: boolean;
   clues: Clue[];
   chat: ChatMessage[];
   /** Points the recipient earned by guessing this turn; null until they guess (and outside live turns). */
@@ -69,6 +71,8 @@ export interface ClientToServerEvents {
   "game:start": () => void;
   "game:again": () => void;
   "phrase:choose": (index: number) => void;
+  /** Swap all three choices for new ones; once per turn. */
+  "phrase:skip": () => void;
   "clue:send": (emojis: string, cb?: (r: Ack) => void) => void;
   "guess:send": (text: string) => void;
   "turn:next": () => void;

@@ -65,7 +65,7 @@ test("an unknown or undersized language is a problem", () => {
   const am = LANGUAGES.get("am")!;
   const short = new Map(LANGUAGES).set("am", { ...am, phrases: { ...am.phrases, food: am.phrases.food.slice(0, 99) } });
   assert.deepEqual(languageProblems(["am"], short), ['"am" has 99 food phrases, needs 100']);
-  const padded = new Map(LANGUAGES).set("am", { ...am, phrases: { ...am.phrases, food: Array<string>(100).fill("ዳቦ") } });
+  const padded = new Map(LANGUAGES).set("am", { ...am, phrases: { ...am.phrases, food: Array(100).fill({ text: "ዳቦ", level: 2 }) } });
   assert.equal(languageProblems(["am"], padded).length, 1, "repeats don't count");
   assert.match(languageProblems(["xx"], LANGUAGES)[0], /"xx" has no phrase file/);
 });

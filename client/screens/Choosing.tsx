@@ -4,9 +4,9 @@ import { CATEGORIES, type PlayerPublic } from "@shared/types";
 import type { PhraseChoice } from "@shared/events";
 import { Avatar, Card, LeaveButton, spring } from "@/components/ui";
 
-export function Choosing({ choices, lang, describer, secondsLeft, roundNo, rounds, turnNo, turnsInRound, onChoose, onLeave }: {
+export function Choosing({ choices, lang, describer, secondsLeft, roundNo, rounds, turnNo, turnsInRound, onChoose, canSkip, onSkip, onLeave }: {
   choices: PhraseChoice[] | null; lang: string; describer?: PlayerPublic; secondsLeft: number; roundNo: number; rounds: number; turnNo: number; turnsInRound: number;
-  onChoose: (i: number) => void; onLeave: () => void;
+  onChoose: (i: number) => void; canSkip: boolean; onSkip: () => void; onLeave: () => void;
 }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 pb-8 pt-3">
@@ -32,6 +32,10 @@ export function Choosing({ choices, lang, describer, secondsLeft, roundNo, round
               );
             })}
           </div>
+          {/* kept in place once used, so the cards above don't jump under a thumb */}
+          <button type="button" className="btn btn-sm btn-paper self-center" disabled={!canSkip} onClick={onSkip}>
+            {canSkip ? "🔄 Skip: 3 new phrases" : "Skip used this turn"}
+          </button>
           <p className="text-center font-bold text-white [text-shadow:2px_2px_0_#000]">Auto-picks in {secondsLeft}s</p>
         </>
       ) : (

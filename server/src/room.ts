@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import {
   AVATAR_COLORS, AVATAR_EMOJIS, CATEGORIES, DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, maskPhrase,
   type Category, type ChatMessage, type Clue, type Phase, type PlayerPublic, type TurnDelta, type TurnResult, type Settings,
@@ -12,6 +12,7 @@ import { censor, publicName } from "./moderation";
 import { isClose, sameAnswer } from "./match";
 import { ENABLED, LANGUAGES, LANGUAGE_LIST } from "./languages";
 import { CFG } from "./config";
+import { log } from "./log";
 import { TokenBucket } from "./limit";
 
 export interface ServerPlayer extends PlayerPublic {
@@ -59,6 +60,8 @@ export class Room {
   describerId: string | null = null;
   usedPhrases = new Set<string>();
   choices: PhraseChoice[] | null = null;
+  /** The choices the describer swapped away this turn; set once they've used their one Skip. */
+  skipped: PhraseChoice[] | null = null;
   secret: PhraseChoice | null = null;
   /** Emojis that would give the phrase away; only the describer is told. */
   banned: string[] = [];
@@ -221,32 +224,50 @@ export class Room {
   }
 
   private resetTurnState() {
-    this.describerId = null; this.choices = null; this.secret = null; this.banned = []; this.revealed.clear(); this.revealsDone = 0;
+    this.describerId = null; this.choices = null; this.skipped = null; this.secret = null; this.banned = []; this.revealed.clear(); this.revealsDone = 0;
     this.clues = []; this.chat = []; this.deltas.clear(); this.deadline = null; this.result = null;
   }
 
   private get language() { return LANGUAGES.get(this.settings.language)!; }
 
-  private pickChoices(): PhraseChoice[] {
-    const { phrases } = this.language;
-    const out: PhraseChoice[] = [];
-    const cats = this.settings.categories;
-    let guard = 0;
-    while (out.length < 3 && guard++ < 200) {
-      const category = cats[Math.floor(Math.random() * cats.length)];
-      const pool = phrases[category];
-      const phrase = pool[Math.floor(Math.random() * pool.length)];
-      if (this.usedPhrases.has(phrase) || out.some((o) => o.phrase === phrase)) continue;
-      out.push({ phrase, category });
-    }
-    // pool exhausted: allow repeats
+  /**
+   * Three different phrases, at least two of them level 1 while unused level 1 phrases remain.
+   * `avoid` is what a Skip is replacing. Used phrases come back only when the chosen categories run out.
+   */
+  private pickChoices(avoid: PhraseChoice[] = []): PhraseChoice[] {
+    const out: (PhraseChoice & { level: number })[] = [];
+    const taken = (text: string) => out.some((o) => o.phrase === text) || avoid.some((o) => o.phrase === text);
+    // a random category first, then a phrase in it, so small categories come up as often as big ones
+    const draw = (wanted: (text: string, level: number) => boolean) => {
+      const pools = this.settings.categories
+        .map((category) => ({ category, pool: this.language.phrases[category].filter((p) => !taken(p.text) && wanted(p.text, p.level)) }))
+        .filter((x) => x.pool.length);
+      if (!pools.length) return undefined;
+      const { category, pool } = pools[randomInt(pools.length)];
+      const { text, level } = pool[randomInt(pool.length)];
+      return { phrase: text, category, level };
+    };
+    const fresh = (text: string) => !this.usedPhrases.has(text);
     while (out.length < 3) {
-      const category = cats[Math.floor(Math.random() * cats.length)];
-      const pool = phrases[category];
-      const phrase = pool[Math.floor(Math.random() * pool.length)];
-      if (!out.some((o) => o.phrase === phrase)) out.push({ phrase, category });
+      const needLevel1 = out.filter((o) => o.level === 1).length < 2;
+      const next = (needLevel1 ? draw((t, level) => level === 1 && fresh(t)) : undefined) ?? draw(fresh) ?? draw(() => true);
+      if (!next) break;
+      out.push(next);
     }
-    return out;
+    // shuffled so position says nothing about difficulty (and the auto-pick takes the first)
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out.map(({ phrase, category }) => ({ phrase, category }));
+  }
+
+  /** Once per turn the describer may swap all three choices. The pick timer keeps running. */
+  skipChoices(by: string) {
+    if (this.phase !== "choosing" || by !== this.describerId || !this.choices || this.skipped) return;
+    this.skipped = this.choices;
+    this.choices = this.pickChoices(this.skipped);
+    this.touch();
   }
 
   nextTurn() {
@@ -294,7 +315,17 @@ export class Room {
     if (c) this.beginTurn(c);
   }
 
-  private beginTurn(c: PhraseChoice) {
+  /** One line per turn, so phrases that are offered but never picked can be found later. */
+  private logPick(c: PhraseChoice, auto: boolean) {
+    const texts = (list: PhraseChoice[] | null) => (list ?? []).map((x) => x.phrase);
+    log.info("pick", JSON.stringify({
+      room: this.code, lang: this.settings.language, phrase: c.phrase, category: c.category,
+      position: (this.choices?.indexOf(c) ?? -1) + 1, auto, offered: texts(this.choices), skipped: texts(this.skipped),
+    }));
+  }
+
+  private beginTurn(c: PhraseChoice, auto = false) {
+    this.logPick(c, auto);
     this.secret = c;
     this.banned = bansFor(c.phrase);
     this.usedPhrases.add(c.phrase);
@@ -398,7 +429,7 @@ export class Room {
     } else if (this.isPublic && this.phase === "final" && this.deadline && now >= this.deadline) {
       this.toLobby();
     } else if (this.phase === "choosing" && this.deadline && now >= this.deadline && this.choices) {
-      this.beginTurn(this.choices[0]); // describer took too long
+      this.beginTurn(this.choices[0], true); // describer took too long
     } else if (this.phase === "turn" && this.secret && this.deadline) {
       const left = Math.ceil((this.deadline - now) / 1000);
       while (this.revealsDone < REVEAL_AT.length && left <= REVEAL_AT[this.revealsDone] && left > 0) {
@@ -483,6 +514,7 @@ export class Room {
       phrase: showPhrase ? this.secret!.phrase : null,
       banned: live && isDescriber ? this.banned : null,
       choices: this.phase === "choosing" && isDescriber ? this.choices : null,
+      canSkip: this.phase === "choosing" && isDescriber && !this.skipped,
       clues: this.clues,
       chat: this.chat.filter((m) => !m.to || m.to.has(playerId)).map(({ to: _to, ...m }) => m),
       myPoints: live && this.players.get(playerId)?.hasGuessed ? this.deltas.get(playerId)?.points ?? null : null,

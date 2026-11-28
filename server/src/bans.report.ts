@@ -10,7 +10,7 @@ for (const [id, pack] of LANGUAGES) {
   const lines: string[] = [];
   let total = 0, banned = 0;
   for (const { id: category } of CATEGORIES) {
-    for (const phrase of pack.phrases[category]) {
+    for (const { text: phrase } of pack.phrases[category]) {
       total++;
       const emojis = bansFor(phrase);
       if (!emojis.length) continue;
