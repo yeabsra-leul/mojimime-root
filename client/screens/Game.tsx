@@ -18,6 +18,8 @@ export interface GameProps {
   /** Describer only: emojis blocked for this phrase. */
   banned?: string[];
   masked: MaskedChar[][];
+  /** Letters per word, from the server; absent in the break. */
+  wordLengths?: number[];
   /** Phrase language, and whether its letters need wider slots. */
   lang: string;
   wideGlyphs?: boolean;
@@ -78,7 +80,7 @@ export function Game(p: GameProps) {
 }
 
 /* ---------- merged header: round and turn + timer + phrase ---------- */
-function Header({ role, phrase, masked, lang, wideGlyphs, category, players, describerId, roundNo, rounds, turnNo, turnsInRound, secondsLeft, totalSeconds, result, onLeave }: GameProps) {
+function Header({ role, phrase, masked, wordLengths, lang, wideGlyphs, category, players, describerId, roundNo, rounds, turnNo, turnsInRound, secondsLeft, totalSeconds, result, onLeave }: GameProps) {
   const describer = players.find((x) => x.id === describerId);
   const over = !!result;
   const low = !over && secondsLeft <= 15;
@@ -126,9 +128,11 @@ function Header({ role, phrase, masked, lang, wideGlyphs, category, players, des
             ))}
           </div>
         ))}
-        {/* counted from the slot groups themselves, so the two always agree */}
-        {!mine && !over && masked.length > 0 && (
-          <span lang="en" className="chip self-center whitespace-nowrap !py-0 text-xs">{masked.length} {masked.length === 1 ? "word" : "words"}</span>
+        {!mine && !over && !!wordLengths?.length && (
+          <span lang="en" className="chip self-center whitespace-nowrap !py-0 text-xs tabular-nums" title="Letters in each word">
+            <span aria-hidden>({wordLengths.join(", ")})</span>
+            <span className="sr-only">Letters per word: {wordLengths.join(", ")}</span>
+          </span>
         )}
       </div>
       {!over && (

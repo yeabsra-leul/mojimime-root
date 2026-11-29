@@ -1,6 +1,6 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import {
-  AVATAR_COLORS, AVATAR_EMOJIS, CATEGORIES, DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, maskPhrase,
+  AVATAR_COLORS, AVATAR_EMOJIS, CATEGORIES, DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, maskPhrase, wordLengths,
   type Category, type ChatMessage, type Clue, type Phase, type PlayerPublic, type TurnDelta, type TurnResult, type Settings,
 } from "../../shared/types";
 import { graphemes, isHideable } from "../../shared/text";
@@ -511,6 +511,7 @@ export class Room {
       masked: live
         ? maskPhrase(this.secret!.phrase, showPhrase ? [...this.secret!.phrase].map((_, i) => i) : this.revealed)
         : null,
+      wordLengths: live ? wordLengths(this.secret!.phrase) : null, // counted from the real phrase, never from the blanks
       phrase: showPhrase ? this.secret!.phrase : null,
       banned: live && isDescriber ? this.banned : null,
       choices: this.phase === "choosing" && isDescriber ? this.choices : null,

@@ -5,7 +5,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { io } from "../../client/node_modules/socket.io-client/build/esm/index.js";
-import { maskPhrase } from "../../shared/types";
+import { maskPhrase, wordLengths } from "../../shared/types";
 import { Room } from "../src/room";
 
 const SECRET = "kept between solvers";
@@ -68,6 +68,46 @@ describe("the phrase", () => {
       assert.deepEqual(room.viewFor(p.id).chat, []);
       assert.equal(p.hasGuessed, false);
     }
+  });
+});
+
+describe("letter counts", () => {
+  const cases: [string, string, number[]][] = [
+    ["one word", "Titanic", [7]],
+    ["two words", "Lion Cub", [4, 3]],
+    ["three words", "The Boss Baby", [3, 4, 4]],
+    ["a hyphen doesn't count or split", "Spider-Man", [9]],
+    ["apostrophes don't count", "We Don't Talk About Bruno", [2, 4, 4, 5, 5]],
+    ["digits count", "101 Dalmatians", [3, 10]],
+    ["dots don't count", "E.T.", [2]],
+    ["a word of punctuation alone is left out", "Fish & Chips", [4, 5]],
+    ["Amharic", "ዶሮ ወጥ", [2, 2]],
+    ["Amharic with a combining mark: one grapheme, one letter", "ቡ\u135Fና", [2]],
+    ["a decomposed accent is one letter", "Cafe\u0301", [4]],
+  ];
+  for (const [name, phrase, want] of cases) test(`${name}: ${phrase}`, () => assert.deepEqual(wordLengths(phrase), want));
+
+  test("match the hideable slots", () => {
+    for (const [, phrase, want] of cases) {
+      const slots = maskPhrase(phrase, []).map((w) => w.filter((c) => c.hidden).length).filter(Boolean);
+      assert.deepEqual(slots, want, phrase);
+    }
+  });
+
+  test("reach guessers as numbers only, unchanged by reveals, and only during the turn", () => {
+    const { room, ann, bob, cy } = liveTurn();
+    room.secret = { phrase: "Spider-Man Cub", category: "movies" };
+    const sent = () => room.viewFor(cy.id);
+    assert.deepEqual(sent().wordLengths, [9, 3]);
+    assert.ok(!JSON.stringify(sent()).includes("Spider"), "the phrase stays secret");
+    room.tick(room.deadline! - 10_000); // both reveals
+    assert.ok(room.revealed.size > 0);
+    assert.deepEqual(sent().wordLengths, [9, 3]);
+    room.guess(bob.id, "Spider-Man Cub");
+    assert.equal(room.viewFor(bob.id).phrase, "Spider-Man Cub");
+    assert.deepEqual(room.viewFor(ann.id).wordLengths, [9, 3]);
+    room.endTurn();
+    assert.equal(sent().wordLengths, null);
   });
 });
 

@@ -25,7 +25,7 @@ describe("which emojis a phrase bans", () => {
     for (const p of ["The Lion King", "Spider-Man", "Chocolate Cake", "E.T."]) assert.deepEqual(bansFor(p), [], p);
   });
   test("overrides add near-misses", () => {
-    assert.deepEqual(bansFor("Cat").sort(), ["🐈", "🐱"].sort());
+    assert.deepEqual(bansFor("Turkey").sort(), ["🦃", "🇹🇷"].sort()); // the flag is listed as "Türkiye"
   });
   test("overrides can remove a ban", () => {
     // Pizza has no removal in the file; add one for the test and rebuild the module

@@ -39,10 +39,14 @@ Leaving removes the player at once and forgets the saved rejoin token (`npm run 
 ## After a correct guess
 That player's view (and only theirs and the describer's) carries the phrase, and the header shows it in green.
 Their chat goes only to the describer and players who had already guessed; it is never judged as a guess, and the
-usual rate limit applies. Guessers still working on it see blanks plus a word count (space-separated groups).
+usual rate limit applies. Guessers still working on it see blanks plus the letter count of each word, e.g. "(4, 3)": letters and digits only,
+counted by grapheme, so "Spider-Man" is "(9)". The server sends just the numbers.
 `npm run test:solved` (port 4080) covers this.
 
 ## Phrases and choosing
+Outside Countries, no English phrase is just an emoji's name: each needs at least two ideas ("Avocado Toast", not
+"Avocado"). `npm run test:phrases` fails if one slips back in.
+
 Each phrase has a level: 1 (almost anyone knows it) or 2 (most teenagers do). The describer is offered three, at least
 two of them level 1 while unused ones remain, and may **Skip** once per turn for three new ones (the pick timer keeps
 running). [docs/phrase-audit.md](docs/phrase-audit.md) lists what was removed as too niche or too hard to hint at.
@@ -53,12 +57,12 @@ phrases nobody picks can be found later. `npm run test:phrases` covers selection
 ## Banned emojis
 The describer can't use an emoji that is the answer by itself: one whose official name (Unicode label, or CLDR /
 emojibase shortcode) is the **whole** phrase, ignoring case, a leading article, punctuation and simple plurals.
-Flags go by country name. "Pizza" bans 🍕 and "Ethiopia" bans 🇪🇹, in any clue, even beside other emojis. Matching
+Flags go by country name. "Ethiopia" bans 🇪🇹, in any clue, even beside other emojis. Matching
 one word of a phrase is fine: "The Lion King" bans nothing. The server rejects such clues; only the describer is
 told which emojis are blocked.
 
 - `cd server && npm run report:bans` lists every phrase that bans something. Run it after editing phrases.
-- `server/src/ban-overrides.ts` adds near-misses (🐱 for "Cat") or removes unfair bans.
+- `server/src/ban-overrides.ts` adds near-misses (🇹🇷 for "Turkey") or removes unfair bans.
 - Names are English, so Amharic phrases (and most Afaan Oromo ones) ban nothing unless added there by hand.
 - `npm run test:bans` (port 4070) covers this.
 

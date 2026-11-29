@@ -4,6 +4,7 @@ import { test, mock } from "node:test";
 import { CATEGORIES, type Category } from "../../shared/types";
 import type { PhraseChoice } from "../../shared/events";
 import en from "../src/phrases/en";
+import { bansFor } from "../src/bans";
 import { LANGUAGES, languageProblems, minPhrases } from "../src/languages";
 import { Room } from "../src/room";
 
@@ -27,6 +28,11 @@ const quiet = <T>(run: () => T): { result: T; lines: string[] } => {
   const spy = mock.method(console, "log", (...a: unknown[]) => { lines.push(a.join(" ")); });
   try { return { result: run(), lines }; } finally { spy.mock.restore(); }
 };
+
+test("outside Countries, no English phrase is just an emoji's name", () => {
+  const spelled = CATEGORIES.filter((c) => c.id !== "countries").flatMap(({ id }) => en.phrases[id].filter((p) => bansFor(p.text).length).map((p) => p.text));
+  assert.deepEqual(spelled, []);
+});
 
 test("every list is graded 1 or 2 and big enough", () => {
   assert.deepEqual(languageProblems(["en", "am", "om"], LANGUAGES), []);

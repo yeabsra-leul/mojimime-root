@@ -4,7 +4,7 @@
  * Replaced by the Socket.IO-backed app in Phase 2.
  */
 import { useEffect, useMemo, useState } from "react";
-import { maskPhrase, type ChatMessage, type Clue, type Settings } from "@shared/types";
+import { maskPhrase, type ChatMessage, type Clue, type Settings, wordLengths } from "@shared/types";
 import { Home } from "@/screens/Home";
 import { Lobby } from "@/screens/Lobby";
 import { Game } from "@/screens/Game";
@@ -83,6 +83,7 @@ export function Demo() {
       {(inGame || onBreak) && (
         <Game role={guessRole} players={players.map((p) => (screen === "describer" ? { ...p, hasGuessed: p.id === "pixel" || p.id === "luna" } : p))}
           meId={ME} describerId={screen === "describer" ? ME : "mia"} phrase={screen === "describer" || solved ? mockPhrase : undefined}
+          wordLengths={wordLengths(mockPhrase)}
           masked={screen === "describer" || solved ? maskPhrase(mockPhrase, [...mockPhrase].map((_, i) => i)) : masked} lang="en"
           category={mockCategory} secondsLeft={secs} totalSeconds={TOTAL} roundNo={1} rounds={3} turnNo={3} turnsInRound={4} upNext={onBreak ? "turn" : null}
           clues={clues} chat={chat} closeIds={new Set<string>()} onGuess={onGuess} onSendClue={onSendClue}

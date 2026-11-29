@@ -62,6 +62,7 @@ export function App() {
       const masked = result ? maskPhrase(result.phrase, [...result.phrase].map((_, k) => k)) : view.masked ?? [];
       return <Game role={view.meId === view.describerId ? "describer" : "guesser"} players={view.players} meId={view.meId}
         describerId={view.describerId ?? ""} phrase={view.phrase ?? undefined} banned={view.banned ?? undefined} masked={masked}
+        wordLengths={view.wordLengths ?? undefined}
         lang={view.settings.language} wideGlyphs={view.languages.find((l) => l.id === view.settings.language)?.wideGlyphs}
         category={{ label: cat?.label ?? "", icon: cat?.icon ?? "" }} secondsLeft={secs} totalSeconds={view.totalSeconds}
         roundNo={view.roundNo} rounds={view.settings.rounds} turnNo={view.turnNo} turnsInRound={view.turnsInRound} upNext={view.upNext} clues={view.clues} chat={view.chat} closeIds={r.closeIds}

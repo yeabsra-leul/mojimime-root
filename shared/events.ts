@@ -38,6 +38,8 @@ export interface RoomView {
   category: Category | null;
   /** Blanked phrase (fully revealed for whoever receives `phrase`). */
   masked: MaskedChar[][] | null;
+  /** Letters in each word of the phrase, during a turn. Numbers only, so it's safe for guessers. */
+  wordLengths: number[] | null;
   /** During a turn, ONLY set for the describer and players who have guessed it. */
   phrase: string | null;
   /** ONLY set for the describer during the turn: emojis they may not use. It gives the phrase away. */

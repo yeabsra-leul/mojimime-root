@@ -96,6 +96,14 @@ export interface MaskedChar {
   hidden: boolean;
 }
 
+/**
+ * Letters and digits in each space-separated word, by grapheme, so any script counts as it reads.
+ * Punctuation doesn't count, and a word that is only punctuation ("&") is left out.
+ */
+export function wordLengths(phrase: string): number[] {
+  return phrase.split(" ").map((word) => graphemes(word).filter(isHideable).length).filter(Boolean);
+}
+
 /** Build the blanked phrase as words -> letters. `revealed` = grapheme indexes of the phrase. */
 export function maskPhrase(phrase: string, revealed: ReadonlySet<number> | number[]): MaskedChar[][] {
   const rev = revealed instanceof Set ? revealed : new Set(revealed);
